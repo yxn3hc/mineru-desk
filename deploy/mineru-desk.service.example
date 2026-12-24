@@ -1,0 +1,38 @@
+[Unit]
+Description=MinerU Desk — Batch PDF-to-Markdown Web Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/mineru-desk
+# Replace with the Python executable from your MinerU virtual environment
+ExecStart=%h/mineru-venv/bin/python %h/mineru-desk/main.py
+
+# Bind strictly to localhost by default (use a reverse proxy or Tunnel for remote access)
+Environment=MINERU_WEB_HOST=127.0.0.1
+Environment=MINERU_WEB_PORT=7860
+Environment=MINERU_MAX_CONCURRENCY=1
+Environment=MINERU_WORKER_IDLE_TTL=120
+Environment=MINERU_WORKER_MAX_JOBS=50
+Environment=MINERU_DEFAULT_TIER=basic
+Environment=MINERU_MAX_UPLOAD_MB=200
+
+# Optional: set a default output directory
+# Environment=MINERU_DEFAULT_OUTPUT_DIR=%h/Papers
+
+# Optional: lock server folder browsing & path editing for public/multi-user deployments
+# Visitors can still upload, convert, preview, and download .md without a password.
+# Environment=MINERU_ADMIN_PASSWORD=change-me-to-a-strong-password
+# Or read from a chmod 600 file:
+# Environment=MINERU_ADMIN_PASSWORD_FILE=%h/.config/mineru-desk/admin.pw
+
+# Optional: require a password to access the entire web app (private single-user deployments)
+# Environment=MINERU_WEB_PASSWORD=change-me
+
+Restart=always
+RestartSec=3
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target

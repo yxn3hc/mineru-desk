@@ -1,0 +1,4168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MinerU Desk — 批量文档转 Markdown</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-subtle: #f9fafb;
+      --border: #e4e7ec;
+      --border-strong: #d0d5dd;
+      --text: #101828;
+      --text-secondary: #475467;
+      --text-muted: #667085;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --success: #067647;
+      --success-bg: #ecfdf3;
+      --success-border: #abefc6;
+      --warn: #b54708;
+      --warn-bg: #fffaeb;
+      --warn-border: #fedf89;
+      --danger: #b42318;
+      --danger-bg: #fef3f2;
+      --danger-border: #fecdca;
+      --info: #175cd3;
+      --info-bg: #eff8ff;
+      --info-border: #b2ddff;
+      --bbox: #ef4444;
+      --bbox-active: #dc2626;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .status-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      box-shadow: var(--shadow);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #12b76a;
+      flex-shrink: 0;
+    }
+
+    .dot.busy {
+      background: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+      animation: pulse 1.5s infinite;
+    }
+
+    .dot.offline { background: #f04438; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.88); }
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-body { padding: 18px; }
+
+    /* Settings Grid */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 780px) {
+      .settings-grid { grid-template-columns: 1fr; }
+    }
+
+    .field label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+
+    .input, .select {
+      width: 100%;
+      height: 38px;
+      padding: 0 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 13.5px;
+      color: var(--text);
+      background: var(--surface);
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .input.mono {
+      font-family: var(--mono);
+      font-size: 13px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .input-row .input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .input-row .btn {
+      height: 38px;
+      padding: 0 13px;
+    }
+
+    .dir-locked-box {
+      min-height: 38px;
+      padding: 6px 10px 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .dir-locked-text {
+      font-size: 13px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .admin-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--success-bg);
+      border: 1px solid var(--success-border);
+      color: var(--success);
+    }
+
+    .input:focus, .select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .dir-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .dir-chips-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .chip:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .chip.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .options-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding: 11px 13px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    .options-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 20px;
+      flex-wrap: wrap;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-label input {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .hint-inline {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed var(--border-strong);
+      border-radius: var(--radius);
+      padding: 28px 20px;
+      text-align: center;
+      background: var(--surface-subtle);
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .upload-queue-panel {
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      overflow: hidden;
+      display: none;
+    }
+
+    .upload-queue-panel.show { display: block; }
+
+    .upload-queue-head {
+      padding: 8px 12px;
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .upload-queue-list {
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .upload-row {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+
+    .upload-row:last-child { border-bottom: none; }
+
+    .upload-row-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .upload-row-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .upload-row-name {
+      font-weight: 500;
+      word-break: break-all;
+    }
+
+    .upload-row-err {
+      margin-top: 3px;
+      font-size: 12px;
+      color: var(--danger);
+    }
+
+    .upload-mini-bar {
+      height: 5px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+
+    .upload-mini-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 0.12s linear;
+    }
+
+    .pill-staged { background: #f4f3ff; color: #5925dc; border-color: #d9d6fe; }
+
+    .dropzone-icon {
+      font-size: 26px;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .dropzone-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      margin: 0 0 4px;
+    }
+
+    .dropzone-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      text-decoration: none;
+      transition: all 0.15s;
+      white-space: nowrap;
+      font-family: inherit;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      border-color: #98a2b3;
+    }
+
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn-soft {
+      background: var(--primary-soft);
+      border-color: var(--info-border);
+      color: var(--primary);
+    }
+
+    .btn-soft:hover:not(:disabled) {
+      background: #dbeafe;
+      border-color: var(--primary);
+    }
+
+    .btn-warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn);
+    }
+
+    .btn-warn:hover:not(:disabled) { background: #fef0c7; }
+
+    .btn-danger {
+      color: var(--danger);
+      border-color: var(--danger-border);
+      background: var(--surface);
+    }
+
+    .btn-danger:hover:not(:disabled) { background: var(--danger-bg); }
+
+    .btn-danger-solid {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+
+    .btn-danger-solid:hover:not(:disabled) {
+      background: #912018;
+      border-color: #912018;
+    }
+
+    .btn-sm { padding: 4px 9px; font-size: 12px; }
+
+    /* Stats & Filters */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .filter-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .filter-tab {
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+
+    .filter-tab:hover { border-color: var(--border-strong); color: var(--text); }
+
+    .filter-tab.active {
+      background: var(--text);
+      border-color: var(--text);
+      color: #fff;
+    }
+
+    .filter-tab .cnt {
+      font-size: 11.5px;
+      opacity: 0.85;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .search-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .search-input {
+      height: 34px;
+      width: 210px;
+      padding: 0 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .search-input:focus { border-color: var(--primary); }
+
+    /* Job List */
+    .job-list { display: flex; flex-direction: column; }
+
+    .job-item {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      transition: background 0.15s;
+    }
+
+    .job-item:last-child { border-bottom: none; }
+    .job-item.status-running { background: #f5f9ff; }
+
+    .job-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .job-main { min-width: 0; flex: 1; }
+
+    .job-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .job-id {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .job-name {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .pill-queued { background: #f2f4f7; color: #344054; border-color: #d0d5dd; }
+    .pill-running { background: var(--info-bg); color: var(--info); border-color: var(--info-border); }
+    .pill-completed { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
+    .pill-skipped { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-border); }
+    .pill-failed { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
+
+    .tag-mini {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+
+    .tag-mini.accent {
+      background: var(--primary-soft);
+      border-color: var(--info-border);
+      color: var(--primary);
+    }
+
+    .job-meta {
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .job-path {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+    }
+
+    .path-code {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 6px;
+      word-break: break-all;
+    }
+
+    .job-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .live-progress-box {
+      margin-top: 9px;
+      padding: 8px 11px;
+      border-radius: var(--radius-sm);
+      background: var(--info-bg);
+      border: 1px solid var(--info-border);
+      color: var(--info);
+      font-size: 12.5px;
+      font-family: var(--mono);
+      word-break: break-word;
+    }
+
+    .notice-box {
+      margin-top: 9px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      word-break: break-word;
+    }
+
+    .notice-skipped { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn); }
+    .notice-failed { background: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger); }
+
+    .log-tail-pre {
+      margin: 8px 0 0;
+      padding: 10px 12px;
+      border-radius: 7px;
+      background: #101828;
+      color: #e4e7ec;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      line-height: 1.45;
+      max-height: 220px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .empty-state {
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13.5px;
+    }
+
+    /* Toast */
+    .toast-wrap {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 1200;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 400px;
+    }
+
+    .toast {
+      padding: 10px 14px;
+      border-radius: 9px;
+      background: #101828;
+      color: #fff;
+      font-size: 13px;
+      box-shadow: 0 8px 20px rgba(16, 24, 40, 0.22);
+      animation: slideIn 0.18s ease;
+    }
+
+    .toast.error { background: var(--danger); }
+    .toast.success { background: var(--success); }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Generic Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 24, 40, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 900;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 820px;
+      max-height: 86vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 45px rgba(16, 24, 40, 0.28);
+    }
+
+    .modal.modal-sm { max-width: 520px; }
+
+    .modal-header {
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin: 0;
+      word-break: break-all;
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow: auto;
+      flex: 1;
+      background: var(--surface-subtle);
+    }
+
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      background: var(--surface);
+    }
+
+    .modal-pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--text);
+    }
+
+    .modal-pre.dark {
+      background: #101828;
+      color: #e4e7ec;
+      padding: 14px;
+      border-radius: 8px;
+    }
+
+    /* Delete & Cache Dialog Styling */
+    .dialog-option-card {
+      margin-top: 12px;
+      padding: 11px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .dialog-option-card.danger-opt {
+      border-color: var(--danger-border);
+      background: #fffafa;
+    }
+
+    .dialog-path-sub {
+      margin: 6px 0 0 22px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      word-break: break-all;
+    }
+
+    .cache-stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .cache-stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 11px 13px;
+    }
+
+    .cache-stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .cache-stat-val {
+      font-size: 18px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .cache-action-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* Split-Pane PDF <-> Markdown Compare Modal */
+    .compare-modal {
+      width: 96vw;
+      max-width: 1560px;
+      height: 92vh;
+      max-height: 92vh;
+      background: var(--surface);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(16, 24, 40, 0.35);
+    }
+
+    .compare-toolbar {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .compare-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      max-width: 340px;
+    }
+
+    .compare-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .compare-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--border);
+      margin: 0 3px;
+    }
+
+    .page-num-input {
+      width: 52px;
+      height: 28px;
+      text-align: center;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-family: var(--mono);
+    }
+
+    .seg-group {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      overflow: hidden;
+    }
+
+    .seg-btn {
+      border: none;
+      background: var(--surface);
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--text);
+      color: #fff;
+    }
+
+    .compare-body {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      overflow: hidden;
+    }
+
+    .compare-body.single-pane {
+      grid-template-columns: 1fr;
+    }
+
+    .compare-body.single-pane .compare-pane-pdf {
+      display: none;
+    }
+
+    @media (max-width: 960px) {
+      .compare-body {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 1fr;
+      }
+      .compare-body.single-pane {
+        grid-template-rows: 1fr;
+      }
+    }
+
+    .compare-pane {
+      min-height: 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .compare-pane-pdf {
+      background: #e9ecf1;
+      border-right: 1px solid var(--border);
+    }
+
+    .compare-pane-md {
+      background: var(--surface);
+    }
+
+    .pane-subheader {
+      padding: 7px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-subtle);
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .pdf-scroll {
+      flex: 1;
+      overflow: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .pdf-page-wrap {
+      position: relative;
+      background: #fff;
+      box-shadow: 0 3px 12px rgba(16, 24, 40, 0.14);
+      border-radius: 3px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .pdf-page-img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    .pdf-page-loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      background: #f9fafb;
+      pointer-events: none;
+    }
+
+    .pdf-page-badge {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      background: rgba(16, 24, 40, 0.62);
+      color: #fff;
+      font-size: 11px;
+      font-family: var(--mono);
+      padding: 1px 6px;
+      border-radius: 4px;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .pdf-bbox-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+    }
+
+    .pdf-scroll.hide-boxes .pdf-bbox:not(.selected):not(.hovered) {
+      border-color: transparent;
+      background: transparent;
+    }
+
+    .pdf-bbox {
+      position: absolute;
+      border: 1.5px solid rgba(239, 68, 68, 0.42);
+      background: rgba(239, 68, 68, 0.035);
+      border-radius: 2px;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
+    }
+
+    .pdf-bbox.type-muted {
+      border-style: dashed;
+      border-color: rgba(239, 68, 68, 0.25);
+    }
+
+    .pdf-scroll.hide-hf .pdf-bbox.type-muted {
+      display: none;
+    }
+
+    .pdf-bbox:hover, .pdf-bbox.hovered {
+      border-color: var(--bbox);
+      background: rgba(239, 68, 68, 0.14);
+      z-index: 5;
+    }
+
+    .pdf-bbox.selected {
+      border: 2px solid var(--bbox-active);
+      background: rgba(239, 68, 68, 0.18);
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.24);
+      z-index: 6;
+    }
+
+    .pdf-bbox-tag {
+      position: absolute;
+      top: -19px;
+      left: -1px;
+      background: var(--bbox-active);
+      color: #fff;
+      font-size: 10.5px;
+      line-height: 1.2;
+      padding: 2px 5px;
+      border-radius: 3px 3px 3px 0;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.12s;
+    }
+
+    .pdf-bbox:hover .pdf-bbox-tag,
+    .pdf-bbox.hovered .pdf-bbox-tag,
+    .pdf-bbox.selected .pdf-bbox-tag {
+      opacity: 1;
+    }
+
+    /* Right Markdown Blocks Pane */
+    .md-scroll {
+      flex: 1;
+      overflow: auto;
+      padding: 16px 20px 36px;
+    }
+
+    .md-scroll.hide-hf .md-block.type-muted {
+      display: none;
+    }
+
+    .md-page-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 18px 0 10px;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-family: var(--mono);
+    }
+
+    .md-page-divider:first-child { margin-top: 0; }
+
+    .md-page-divider::before,
+    .md-page-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .md-block {
+      position: relative;
+      padding: 8px 12px;
+      margin-bottom: 6px;
+      border-radius: 7px;
+      border: 1.5px solid transparent;
+      border-left: 3px solid transparent;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
+    }
+
+    .md-block:hover, .md-block.hovered {
+      background: #fff5f5;
+      border-left-color: rgba(239, 68, 68, 0.55);
+    }
+
+    .md-block.selected {
+      background: #fef2f2;
+      border-color: rgba(239, 68, 68, 0.4);
+      border-left: 3px solid var(--bbox-active);
+      box-shadow: 0 2px 8px rgba(239, 68, 68, 0.08);
+    }
+
+    .md-block.type-muted {
+      color: var(--text-muted);
+      font-size: 12px;
+      padding: 5px 10px;
+      background: var(--surface-subtle);
+    }
+
+    .md-block-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .md-type-chip {
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .md-block.selected .md-type-chip {
+      background: var(--bbox-active);
+      border-color: var(--bbox-active);
+      color: #fff;
+    }
+
+    .md-copy-blk {
+      opacity: 0;
+      padding: 1px 6px;
+      font-size: 11px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .md-block:hover .md-copy-blk,
+    .md-block.selected .md-copy-blk { opacity: 1; }
+
+    .md-content h1 { font-size: 19px; margin: 2px 0; line-height: 1.35; }
+    .md-content h2 { font-size: 16.5px; margin: 2px 0; line-height: 1.35; }
+    .md-content h3 { font-size: 15px; margin: 2px 0; line-height: 1.4; }
+    .md-content p { margin: 0; font-size: 14px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
+
+    .md-content code {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      background: #f2f4f7;
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+
+    .md-equation-box {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+
+    .md-equation-img {
+      max-width: 100%;
+      max-height: 140px;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .md-equation-code {
+      font-family: var(--mono);
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    .md-figure img {
+      max-width: 100%;
+      max-height: 360px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+
+    .md-caption {
+      margin-top: 6px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .md-table-wrap {
+      overflow-x: auto;
+      margin-top: 4px;
+    }
+
+    .md-table-wrap table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 12.5px;
+    }
+
+    .md-table-wrap th,
+    .md-table-wrap td {
+      border: 1px solid var(--border-strong);
+      padding: 5px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .md-table-wrap th {
+      background: var(--surface-subtle);
+      font-weight: 600;
+    }
+
+    .md-raw-pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--text);
+    }
+
+    .footer-note {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 20px;
+    }
+
+    .footer-note code {
+      font-family: var(--mono);
+      background: var(--surface);
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+
+    /* Login Gate */
+    .login-view {
+      min-height: 100vh;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .login-view.show { display: flex; }
+
+    .login-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 12px 30px rgba(16, 24, 40, 0.08);
+      padding: 26px 24px;
+    }
+
+    .login-card h1 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .login-card p {
+      margin: 0 0 18px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .login-err {
+      margin-top: 10px;
+      font-size: 12.5px;
+      color: var(--danger);
+      min-height: 18px;
+    }
+
+    /* Folder Picker Modal */
+    .dir-nav-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .dir-current-path {
+      flex: 1;
+      min-width: 160px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      word-break: break-all;
+      color: var(--text);
+    }
+
+    .dir-list-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      max-height: 290px;
+      overflow-y: auto;
+    }
+
+    .dir-row {
+      width: 100%;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      padding: 9px 12px;
+      text-align: left;
+      font-size: 13.5px;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: inherit;
+    }
+
+    .dir-row:last-child { border-bottom: none; }
+    .dir-row:hover { background: var(--primary-soft); color: var(--primary); }
+
+    .dir-mkdir-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .dir-mkdir-row .input {
+      height: 34px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Optional Password Login View (only shown when server has MINERU_WEB_PASSWORD set) -->
+  <div class="login-view" id="loginView">
+    <form class="login-card" id="loginForm">
+      <h1>MinerU Desk</h1>
+      <p>当前服务已开启访问密码保护，请输入密码后继续。</p>
+      <div class="field" style="margin-bottom: 12px;">
+        <label for="loginPasswordInput">访问密码</label>
+        <input id="loginPasswordInput" class="input" type="password" autocomplete="current-password" placeholder="请输入服务端访问密码" required />
+      </div>
+      <button type="submit" id="loginSubmitBtn" class="btn btn-primary" style="width: 100%; height: 38px;">登录</button>
+      <div class="login-err" id="loginErr"></div>
+    </form>
+  </div>
+
+  <div class="container" id="appContainer" style="display: none;">
+    <header class="header">
+      <div class="title-group">
+        <h1>MinerU Desk</h1>
+      </div>
+      <div class="status-strip">
+        <div class="live-pill" id="workerStatusPill">
+          <span class="dot" id="workerDot"></span>
+          <span id="workerStatusText">正在连接...</span>
+        </div>
+        <button type="button" class="btn btn-sm" id="adminUnlockBtn" style="display: none;">🔒 管理员解锁</button>
+        <span class="admin-pill" id="adminModePill" style="display: none;">🔓 管理员模式</span>
+        <button type="button" class="btn btn-sm" id="adminLockBtn" style="display: none;">锁定目录</button>
+        <button type="button" class="btn btn-sm" id="logoutBtn" style="display: none;">退出登录</button>
+      </div>
+    </header>
+
+    <!-- Upload & Settings Card -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">批量上传与输出设置</h2>
+        <span class="hint-inline" id="mineruBinLabel">检测 MinerU CLI...</span>
+      </div>
+      <div class="card-body">
+        <div class="settings-grid">
+          <div class="field">
+            <label for="outputDirInput" id="outputDirLabel">输出目录（转换完成后同名 .md 直接保存到此处）</label>
+            <div class="input-row" id="outputDirEditWrap">
+              <input id="outputDirInput" class="input mono" type="text" placeholder="输入本机输出目录路径" />
+              <button type="button" id="browseDirBtn" class="btn">选择文件夹</button>
+              <button type="button" id="saveDefaultDirBtn" class="btn">设为默认</button>
+            </div>
+            <div class="dir-locked-box" id="outputDirLockedBox" style="display: none;">
+              <div class="dir-locked-text">
+                <span>🔒 输出目录已由管理员锁定（转换完成后可直接对照预览或下载 <code>.md</code>）</span>
+              </div>
+              <button type="button" id="outputDirUnlockBtn" class="btn btn-sm">管理员解锁</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="tierSelect">解析档位</label>
+            <select id="tierSelect" class="select">
+              <option value="basic">basic（推荐 · 通用）</option>
+              <option value="flash">flash（极速）</option>
+              <option value="standard">standard（高精度）</option>
+              <option value="advanced">advanced（最高精度）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ocrSelect">OCR 模式</label>
+            <select id="ocrSelect" class="select">
+              <option value="auto">auto（自动）</option>
+              <option value="txt">txt（优先文本层）</option>
+              <option value="ocr">ocr（强制 OCR）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="dir-chips" id="dirChips"></div>
+
+        <div class="options-box">
+          <div class="options-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="overwriteCheckbox" />
+              <span><strong>覆盖重转</strong>：已有同名 <code>.md</code> 时直接覆盖（默认跳过）</span>
+            </label>
+            <label class="checkbox-label" id="savePdfLabel">
+              <input type="checkbox" id="savePdfCheckbox" />
+              <span><strong>同时保存原文件到输出目录</strong>（与 <code>.md</code> 同名落盘）</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="omitImagesCheckbox" />
+              <span><strong>不输出图片</strong>（去掉 <code>.md</code> 中的图片，保留图注文字）</span>
+            </label>
+          </div>
+          <div class="options-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="autoStartCheckbox" checked />
+              <span><strong>上传后自动开始转换</strong>（不勾选则每篇传完先进入「待开始」，传完第 1 篇即可随时点「开始转换」）</span>
+            </label>
+          </div>
+          <div class="options-row">
+            <label class="checkbox-label" id="autoCleanCacheLabel" title="完成后自动删除服务本地 uploads/ 缓存副本；若同时勾选「保存原文件到输出目录」，对照预览仍可正常读取输出目录中的原文件">
+              <input type="checkbox" id="autoCleanCacheCheckbox" />
+              <span><strong>转换成功后自动清理上传缓存</strong>（若同时保存原文件到输出目录，对照预览不受影响）</span>
+            </label>
+            <span class="hint-inline" id="concurrencyHint"></span>
+          </div>
+        </div>
+
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="上传文档或图片文件">
+          <input id="fileInput" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tiff,.jp2,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.rtf,.odt,.ods,.odp,.html,.htm,.shtml,.mhtml,.mht,.csv,.tsv,.epub,.ofd" multiple hidden />
+          <span class="dropzone-icon">📄</span>
+          <p class="dropzone-title">将多个文档或图片拖到这里，或点击一次选择多篇</p>
+          <p class="dropzone-sub">支持 PDF、图片、Word / PPT / Excel / ODF、HTML / CSV / EPUB / OFD（共 28 种格式，Office/网页/表格等自动使用 flash 档位）</p>
+        </div>
+
+        <div class="upload-queue-panel" id="uploadQueuePanel">
+          <div class="upload-queue-head">
+            <span id="uploadQueueSummary">逐篇上传队列</span>
+            <div style="display: flex; gap: 6px;">
+              <button type="button" class="btn btn-warn btn-sm" id="retryFailedUploadsBtn" style="display: none;">重试失败上传</button>
+              <button type="button" class="btn btn-sm" id="clearFailedUploadsBtn" style="display: none;">清空失败</button>
+            </div>
+          </div>
+          <div class="upload-queue-list" id="uploadQueueList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Active Queue Card -->
+    <section class="card" id="activeQueueCard" style="display: none;">
+      <div class="card-header">
+        <h2 class="card-title">
+          当前队列
+          <span class="pill pill-running" id="activeQueueBadge">0 篇在队列中</span>
+        </h2>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-primary btn-sm" id="startQueueBtn" style="display: none;">▶ 开始转换</button>
+          <button type="button" class="btn btn-sm" id="pauseQueueBtn" style="display: none;">⏸ 暂停队列</button>
+          <span class="hint-inline" id="queueStateHint">按加入顺序逐个执行，单个失败不会阻塞后续任务</span>
+        </div>
+      </div>
+      <div class="job-list" id="activeQueueList"></div>
+    </section>
+
+    <!-- History Card -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">转换记录与历史</h2>
+        <div class="search-group">
+          <input id="searchInput" class="search-input" type="search" placeholder="搜索文件名或输出路径..." />
+          <button id="cleanCacheBtn" class="btn btn-sm">清理缓存</button>
+          <button id="retryAllFailedBtn" class="btn btn-warn btn-sm" style="display: none;">重试全部失败</button>
+          <button id="refreshBtn" class="btn btn-sm">刷新</button>
+        </div>
+      </div>
+      <div class="card-header" style="background: var(--surface-subtle); padding: 10px 18px;">
+        <div class="toolbar" style="width: 100%;">
+          <div class="filter-tabs" id="filterTabs">
+            <button class="filter-tab active" data-filter="all">全部 <span class="cnt" id="cntAll">0</span></button>
+            <button class="filter-tab" data-filter="active">队列中 <span class="cnt" id="cntActive">0</span></button>
+            <button class="filter-tab" data-filter="completed">完成 <span class="cnt" id="cntCompleted">0</span></button>
+            <button class="filter-tab" data-filter="skipped">已跳过 <span class="cnt" id="cntSkipped">0</span></button>
+            <button class="filter-tab" data-filter="failed">失败 <span class="cnt" id="cntFailed">0</span></button>
+          </div>
+          <span class="hint-inline" id="lastUpdatedLabel"></span>
+        </div>
+      </div>
+      <div class="job-list" id="historyList">
+        <div class="empty-state">正在加载历史记录...</div>
+      </div>
+    </section>
+
+    <div class="footer-note">
+      数据持久化于 <code id="dbPathLabel">jobs.db</code>
+    </div>
+  </div>
+
+  <!-- Split-Pane PDF <-> Markdown Compare Modal -->
+  <div class="modal-backdrop" id="compareBackdrop">
+    <div class="compare-modal" role="dialog" aria-modal="true" aria-label="PDF 与 Markdown 对照预览">
+      <div class="compare-toolbar">
+        <div class="compare-title-wrap">
+          <span class="compare-title" id="compareTitle">对照预览</span>
+        </div>
+        <div class="compare-controls">
+          <span id="compareVisualControls" style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span id="comparePageNav" style="display:inline-flex; align-items:center; gap:6px;">
+              <button class="btn btn-sm" id="pdfPrevBtn" title="上一页">上一页</button>
+              <input class="page-num-input" id="pdfPageInput" type="number" min="1" value="1" aria-label="当前页码" />
+              <span class="hint-inline" id="pdfPageTotal">/ 1</span>
+              <button class="btn btn-sm" id="pdfNextBtn" title="下一页">下一页</button>
+              <span class="ctrl-sep"></span>
+            </span>
+            <button class="btn btn-sm" id="pdfZoomOutBtn" title="缩小">−</button>
+            <span class="hint-inline" id="pdfScaleLabel" style="min-width: 40px; text-align: center;">100%</span>
+            <button class="btn btn-sm" id="pdfZoomInBtn" title="放大">+</button>
+            <button class="btn btn-sm" id="pdfFitBtn">适应宽度</button>
+            <span class="ctrl-sep"></span>
+            <label class="checkbox-label" style="font-size: 12px;">
+              <input type="checkbox" id="toggleBoxesCheckbox" checked />
+              <span>红框标注</span>
+            </label>
+          </span>
+          <label class="checkbox-label" style="font-size: 12px;">
+            <input type="checkbox" id="toggleHideHFCheckbox" />
+            <span>隐藏页眉页脚</span>
+          </label>
+          <span class="ctrl-sep"></span>
+          <div class="seg-group">
+            <button class="seg-btn active" id="modeBlocksBtn" type="button">分段对照</button>
+            <button class="seg-btn" id="modeRawBtn" type="button">Markdown 原文</button>
+          </div>
+          <button class="btn btn-sm" id="compareCopyMdBtn">复制 MD</button>
+          <a class="btn btn-sm" id="compareDownloadBtn" href="#">下载 .md</a>
+          <button class="btn btn-sm" id="compareCloseBtn">关闭</button>
+        </div>
+      </div>
+
+      <div class="compare-body" id="compareBody">
+        <!-- Left PDF Pane -->
+        <div class="compare-pane compare-pane-pdf">
+          <div class="pane-subheader">
+            <span id="pdfPaneStatus">源 PDF 预览（点击任意红框定位右侧分段）</span>
+            <span id="selectedBlockInfo" class="hint-inline"></span>
+          </div>
+          <div class="pdf-scroll" id="pdfScroll"></div>
+        </div>
+
+        <!-- Right Markdown Pane -->
+        <div class="compare-pane compare-pane-md">
+          <div class="pane-subheader">
+            <span id="mdPaneStatus">解析结果（点击任意分段定位左侧红框）</span>
+            <span id="compareOutputPath" class="hint-inline" style="font-family: var(--mono); max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></span>
+          </div>
+          <div class="md-scroll" id="mdScroll"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Log Viewer Modal -->
+  <div class="modal-backdrop" id="logBackdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title" id="logModalTitle">转换日志</h3>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-sm" id="logCopyBtn">复制日志</button>
+          <button class="btn btn-sm" id="logCloseBtn">关闭</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <pre class="modal-pre dark" id="logModalPre"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Confirm Modal (with optional .md / .pdf deletion) -->
+  <div class="modal-backdrop" id="deleteBackdrop">
+    <div class="modal modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title" id="deleteModalTitle">删除任务记录</h3>
+        <button class="btn btn-sm" id="deleteCancelTopBtn">关闭</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin: 0; font-size: 13.5px;" id="deleteModalDesc"></p>
+        <div class="dialog-option-card danger-opt" id="deleteMdCard">
+          <label class="checkbox-label">
+            <input type="checkbox" id="deleteMdCheckbox" />
+            <span><strong>同时删除输出目录中的 <code>.md</code> 文件</strong>（不可恢复）</span>
+          </label>
+          <div class="dialog-path-sub" id="deleteMdPath"></div>
+        </div>
+        <div class="dialog-option-card danger-opt" id="deletePdfCard" style="display: none;">
+          <label class="checkbox-label">
+            <input type="checkbox" id="deleteOutputPdfCheckbox" />
+            <span><strong>同时删除输出目录中的原文件（<code id="deleteOutputExtLabel">.pdf</code>）</strong>（不可恢复）</span>
+          </label>
+          <div class="dialog-path-sub" id="deleteOutputPdfPath"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="deleteCancelBtn">取消</button>
+        <button class="btn btn-danger-solid" id="deleteConfirmBtn">确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cache Management Modal -->
+  <div class="modal-backdrop" id="cacheBackdrop">
+    <div class="modal modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title">本地缓存管理</h3>
+        <button class="btn btn-sm" id="cacheCloseBtn">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="cache-stat-grid">
+          <div class="cache-stat-card">
+            <div class="cache-stat-label">已完成上传缓存</div>
+            <div class="cache-stat-val" id="cacheCompletedPdfVal">0 B</div>
+            <div class="hint-inline" id="cacheCompletedPdfCnt">0 个文件</div>
+          </div>
+          <div class="cache-stat-card">
+            <div class="cache-stat-label">对照素材缓存</div>
+            <div class="cache-stat-val" id="cacheArtifactsVal">0 B</div>
+            <div class="hint-inline" id="cacheArtifactsCnt">0 篇文档</div>
+          </div>
+        </div>
+
+        <div class="cache-action-card">
+          <div>
+            <div style="font-size: 13.5px; font-weight: 600;">清理已完成任务的上传源文件缓存</div>
+            <div class="hint-inline">保留待转/失败任务的源文件及所有输出目录里的 <code>.md</code>。未保存到输出目录的原文件清理后将无法再次打开原页对照或重转。</div>
+          </div>
+          <button class="btn btn-warn btn-sm" id="cleanCompletedUploadsBtn">清理源文件</button>
+        </div>
+
+        <div class="cache-action-card" style="margin-bottom: 0;">
+          <div>
+            <div style="font-size: 13.5px; font-weight: 600;">清理已完成任务的全部缓存</div>
+            <div class="hint-inline">同时清理上传源文件与对照素材（<code>structured_content.json</code> / 图片），仅保留历史记录与输出目录 <code>.md</code>。</div>
+          </div>
+          <button class="btn btn-danger btn-sm" id="cleanCompletedAllBtn">全部清理</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Server Folder Picker Modal -->
+  <div class="modal-backdrop" id="dirBackdrop">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-label="选择输出文件夹">
+      <div class="modal-header">
+        <h3 class="modal-title">选择输出文件夹（服务端目录）</h3>
+        <button class="btn btn-sm" id="dirCloseBtn">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="dir-chips" id="dirPickerRoots" style="margin-bottom: 10px;"></div>
+        <div class="dir-nav-bar">
+          <button type="button" class="btn btn-sm" id="dirUpBtn">↑ 上一级</button>
+          <div class="dir-current-path" id="dirCurrentPath">-</div>
+        </div>
+        <div class="dir-list-box" id="dirListBox">
+          <div class="empty-state" style="padding: 20px;">正在读取目录...</div>
+        </div>
+        <div class="dir-mkdir-row">
+          <input id="dirNewNameInput" class="input" type="text" placeholder="在当前目录下新建子文件夹..." />
+          <button type="button" class="btn btn-sm" id="dirMkdirBtn">新建</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" id="dirCancelBtn">取消</button>
+        <button type="button" class="btn" id="dirUseOnceBtn">仅填入</button>
+        <button type="button" class="btn btn-primary" id="dirSelectDefaultBtn">选定并设为默认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Unlock Modal (for MINERU_ADMIN_PASSWORD directory protection) -->
+  <div class="modal-backdrop" id="adminLoginBackdrop">
+    <form class="modal modal-sm" id="adminLoginForm" role="dialog" aria-modal="true" aria-label="管理员解锁">
+      <div class="modal-header">
+        <h3 class="modal-title">🔒 管理员解锁</h3>
+        <button type="button" class="btn btn-sm" id="adminLoginCloseBtn">关闭</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin: 0 0 12px; font-size: 13px; color: var(--text-secondary);">
+          解锁后可浏览/更改服务端输出目录、新建文件夹、管理本地缓存以及删除服务端输出文件。普通访客无需密码即可上传转换和下载结果。
+        </p>
+        <div class="field">
+          <label for="adminPasswordInput">管理员密码</label>
+          <input id="adminPasswordInput" class="input" type="password" autocomplete="current-password" placeholder="请输入管理员密码" required />
+        </div>
+        <div class="login-err" id="adminLoginErr"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" id="adminLoginCancelBtn">取消</button>
+        <button type="submit" class="btn btn-primary" id="adminLoginSubmitBtn">解锁</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script>
+    (() => {
+      const DEFAULT_SUPPORTED_EXTS = [
+        '.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.tiff', '.jp2',
+        '.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx', '.rtf', '.odt', '.ods', '.odp',
+        '.html', '.htm', '.shtml', '.mhtml', '.mht', '.csv', '.tsv', '.epub', '.ofd',
+      ];
+      const OFFICE_EXT_SET = new Set(['.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx', '.rtf', '.odt', '.ods', '.odp']);
+
+      const state = {
+        config: null,
+        supportedExtensions: new Set(DEFAULT_SUPPORTED_EXTS),
+        adminLockEnabled: false,
+        isAdmin: true,
+        jobs: [],
+        counts: { total: 0, staged: 0, queued: 0, running: 0, completed: 0, skipped: 0, failed: 0 },
+        queuePaused: false,
+        cache: { completed_upload_bytes: 0, completed_upload_files: 0, artifact_cache_bytes: 0, artifact_cache_dirs: 0, total_cache_bytes: 0 },
+        filter: 'all',
+        search: '',
+        expandedLogs: new Set(),
+        sseConnected: false,
+        fetchInFlight: false,
+        logRawText: '',
+        pendingDeleteJob: null,
+        uploadQueue: [],
+        uploadRunning: false,
+        currentUploadXhr: null,
+        currentUploadUid: null,
+        uploadUidSeq: 1,
+      };
+
+      const BLOCK_TYPE_LABELS = {
+        doc_title: '文档标题',
+        paragraph_title: '章节标题',
+        title: '标题',
+        text: '正文',
+        table: '表格',
+        image: '图片',
+        chart: '图表',
+        equation: '公式',
+        interline_equation: '公式',
+        list: '列表',
+        ref_text: '参考文献',
+        header: '页眉',
+        footer: '页脚',
+        page_number: '页码',
+        page_footnote: '脚注',
+        aside_text: '边注',
+        code: '代码',
+      };
+
+      const MUTED_TYPES = new Set(['header', 'footer', 'page_number', 'page_footnote']);
+
+      const el = {
+        appContainer: document.getElementById('appContainer'),
+        loginView: document.getElementById('loginView'),
+        loginForm: document.getElementById('loginForm'),
+        loginPasswordInput: document.getElementById('loginPasswordInput'),
+        loginSubmitBtn: document.getElementById('loginSubmitBtn'),
+        loginErr: document.getElementById('loginErr'),
+        logoutBtn: document.getElementById('logoutBtn'),
+        adminUnlockBtn: document.getElementById('adminUnlockBtn'),
+        adminModePill: document.getElementById('adminModePill'),
+        adminLockBtn: document.getElementById('adminLockBtn'),
+        outputDirLabel: document.getElementById('outputDirLabel'),
+        outputDirEditWrap: document.getElementById('outputDirEditWrap'),
+        outputDirLockedBox: document.getElementById('outputDirLockedBox'),
+        outputDirUnlockBtn: document.getElementById('outputDirUnlockBtn'),
+        savePdfLabel: document.getElementById('savePdfLabel'),
+        autoCleanCacheLabel: document.getElementById('autoCleanCacheLabel'),
+        adminLoginBackdrop: document.getElementById('adminLoginBackdrop'),
+        adminLoginForm: document.getElementById('adminLoginForm'),
+        adminPasswordInput: document.getElementById('adminPasswordInput'),
+        adminLoginErr: document.getElementById('adminLoginErr'),
+        adminLoginSubmitBtn: document.getElementById('adminLoginSubmitBtn'),
+        adminLoginCloseBtn: document.getElementById('adminLoginCloseBtn'),
+        adminLoginCancelBtn: document.getElementById('adminLoginCancelBtn'),
+        outputDir: document.getElementById('outputDirInput'),
+        browseDirBtn: document.getElementById('browseDirBtn'),
+        saveDefaultDirBtn: document.getElementById('saveDefaultDirBtn'),
+        dirBackdrop: document.getElementById('dirBackdrop'),
+        dirCloseBtn: document.getElementById('dirCloseBtn'),
+        dirPickerRoots: document.getElementById('dirPickerRoots'),
+        dirUpBtn: document.getElementById('dirUpBtn'),
+        dirCurrentPath: document.getElementById('dirCurrentPath'),
+        dirListBox: document.getElementById('dirListBox'),
+        dirNewNameInput: document.getElementById('dirNewNameInput'),
+        dirMkdirBtn: document.getElementById('dirMkdirBtn'),
+        dirCancelBtn: document.getElementById('dirCancelBtn'),
+        dirUseOnceBtn: document.getElementById('dirUseOnceBtn'),
+        dirSelectDefaultBtn: document.getElementById('dirSelectDefaultBtn'),
+        tier: document.getElementById('tierSelect'),
+        ocr: document.getElementById('ocrSelect'),
+        overwrite: document.getElementById('overwriteCheckbox'),
+        savePdf: document.getElementById('savePdfCheckbox'),
+        omitImages: document.getElementById('omitImagesCheckbox'),
+        autoStart: document.getElementById('autoStartCheckbox'),
+        autoCleanCache: document.getElementById('autoCleanCacheCheckbox'),
+        concurrencyHint: document.getElementById('concurrencyHint'),
+        dbPathLabel: document.getElementById('dbPathLabel'),
+        dirChips: document.getElementById('dirChips'),
+        dropzone: document.getElementById('dropzone'),
+        fileInput: document.getElementById('fileInput'),
+        uploadQueuePanel: document.getElementById('uploadQueuePanel'),
+        uploadQueueSummary: document.getElementById('uploadQueueSummary'),
+        uploadQueueList: document.getElementById('uploadQueueList'),
+        retryFailedUploadsBtn: document.getElementById('retryFailedUploadsBtn'),
+        clearFailedUploadsBtn: document.getElementById('clearFailedUploadsBtn'),
+        mineruBinLabel: document.getElementById('mineruBinLabel'),
+        workerDot: document.getElementById('workerDot'),
+        workerStatusText: document.getElementById('workerStatusText'),
+        activeQueueCard: document.getElementById('activeQueueCard'),
+        activeQueueBadge: document.getElementById('activeQueueBadge'),
+        startQueueBtn: document.getElementById('startQueueBtn'),
+        pauseQueueBtn: document.getElementById('pauseQueueBtn'),
+        queueStateHint: document.getElementById('queueStateHint'),
+        activeQueueList: document.getElementById('activeQueueList'),
+        historyList: document.getElementById('historyList'),
+        filterTabs: document.getElementById('filterTabs'),
+        searchInput: document.getElementById('searchInput'),
+        cleanCacheBtn: document.getElementById('cleanCacheBtn'),
+        retryAllFailedBtn: document.getElementById('retryAllFailedBtn'),
+        refreshBtn: document.getElementById('refreshBtn'),
+        lastUpdatedLabel: document.getElementById('lastUpdatedLabel'),
+        cntAll: document.getElementById('cntAll'),
+        cntActive: document.getElementById('cntActive'),
+        cntCompleted: document.getElementById('cntCompleted'),
+        cntSkipped: document.getElementById('cntSkipped'),
+        cntFailed: document.getElementById('cntFailed'),
+        // Log modal
+        logBackdrop: document.getElementById('logBackdrop'),
+        logModalTitle: document.getElementById('logModalTitle'),
+        logModalPre: document.getElementById('logModalPre'),
+        logCopyBtn: document.getElementById('logCopyBtn'),
+        logCloseBtn: document.getElementById('logCloseBtn'),
+        // Delete modal
+        deleteBackdrop: document.getElementById('deleteBackdrop'),
+        deleteModalTitle: document.getElementById('deleteModalTitle'),
+        deleteModalDesc: document.getElementById('deleteModalDesc'),
+        deleteMdCard: document.getElementById('deleteMdCard'),
+        deleteMdCheckbox: document.getElementById('deleteMdCheckbox'),
+        deleteMdPath: document.getElementById('deleteMdPath'),
+        deletePdfCard: document.getElementById('deletePdfCard'),
+        deleteOutputPdfCheckbox: document.getElementById('deleteOutputPdfCheckbox'),
+        deleteOutputExtLabel: document.getElementById('deleteOutputExtLabel'),
+        deleteOutputPdfPath: document.getElementById('deleteOutputPdfPath'),
+        deleteCancelTopBtn: document.getElementById('deleteCancelTopBtn'),
+        deleteCancelBtn: document.getElementById('deleteCancelBtn'),
+        deleteConfirmBtn: document.getElementById('deleteConfirmBtn'),
+        // Cache modal
+        cacheBackdrop: document.getElementById('cacheBackdrop'),
+        cacheCloseBtn: document.getElementById('cacheCloseBtn'),
+        cacheCompletedPdfVal: document.getElementById('cacheCompletedPdfVal'),
+        cacheCompletedPdfCnt: document.getElementById('cacheCompletedPdfCnt'),
+        cacheArtifactsVal: document.getElementById('cacheArtifactsVal'),
+        cacheArtifactsCnt: document.getElementById('cacheArtifactsCnt'),
+        cleanCompletedUploadsBtn: document.getElementById('cleanCompletedUploadsBtn'),
+        cleanCompletedAllBtn: document.getElementById('cleanCompletedAllBtn'),
+        // Compare modal
+        compareBackdrop: document.getElementById('compareBackdrop'),
+        compareBody: document.getElementById('compareBody'),
+        compareVisualControls: document.getElementById('compareVisualControls'),
+        comparePageNav: document.getElementById('comparePageNav'),
+        compareTitle: document.getElementById('compareTitle'),
+        pdfPrevBtn: document.getElementById('pdfPrevBtn'),
+        pdfNextBtn: document.getElementById('pdfNextBtn'),
+        pdfPageInput: document.getElementById('pdfPageInput'),
+        pdfPageTotal: document.getElementById('pdfPageTotal'),
+        pdfZoomOutBtn: document.getElementById('pdfZoomOutBtn'),
+        pdfZoomInBtn: document.getElementById('pdfZoomInBtn'),
+        pdfScaleLabel: document.getElementById('pdfScaleLabel'),
+        pdfFitBtn: document.getElementById('pdfFitBtn'),
+        toggleBoxesCheckbox: document.getElementById('toggleBoxesCheckbox'),
+        toggleHideHFCheckbox: document.getElementById('toggleHideHFCheckbox'),
+        modeBlocksBtn: document.getElementById('modeBlocksBtn'),
+        modeRawBtn: document.getElementById('modeRawBtn'),
+        compareCopyMdBtn: document.getElementById('compareCopyMdBtn'),
+        compareDownloadBtn: document.getElementById('compareDownloadBtn'),
+        compareCloseBtn: document.getElementById('compareCloseBtn'),
+        pdfPaneStatus: document.getElementById('pdfPaneStatus'),
+        selectedBlockInfo: document.getElementById('selectedBlockInfo'),
+        mdPaneStatus: document.getElementById('mdPaneStatus'),
+        compareOutputPath: document.getElementById('compareOutputPath'),
+        pdfScroll: document.getElementById('pdfScroll'),
+        mdScroll: document.getElementById('mdScroll'),
+        toastWrap: document.getElementById('toastWrap'),
+      };
+
+      // ---- Utilities ----
+      function esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatBytes(bytes) {
+        const n = Number(bytes || 0);
+        if (!n) return '0 B';
+        const units = ['B', 'KB', 'MB', 'GB'];
+        let i = 0;
+        let v = n;
+        while (v >= 1024 && i < units.length - 1) {
+          v /= 1024;
+          i++;
+        }
+        return `${v >= 10 || i === 0 ? v.toFixed(0) : v.toFixed(1)} ${units[i]}`;
+      }
+
+      function formatTime(iso) {
+        if (!iso) return '-';
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return iso;
+        const pad = (x) => String(x).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function formatDuration(sec) {
+        if (sec === null || sec === undefined) return '-';
+        const s = Math.max(0, Math.round(Number(sec)));
+        if (s < 60) return `${s} 秒`;
+        const m = Math.floor(s / 60);
+        const rem = s % 60;
+        if (m < 60) return `${m} 分 ${rem} 秒`;
+        const h = Math.floor(m / 60);
+        return `${h} 小时 ${m % 60} 分`;
+      }
+
+      function formatLiveElapsed(startedIso) {
+        if (!startedIso) return '0 秒';
+        const startMs = new Date(startedIso).getTime();
+        if (Number.isNaN(startMs)) return '0 秒';
+        const sec = Math.max(0, Math.floor((Date.now() - startMs) / 1000));
+        return formatDuration(sec);
+      }
+
+      function statusMeta(status) {
+        switch (status) {
+          case 'staged': return { label: '待开始', cls: 'pill-staged' };
+          case 'queued': return { label: '等待中', cls: 'pill-queued' };
+          case 'running': return { label: '转换中', cls: 'pill-running' };
+          case 'completed': return { label: '完成', cls: 'pill-completed' };
+          case 'skipped': return { label: '已跳过', cls: 'pill-skipped' };
+          case 'failed': return { label: '失败', cls: 'pill-failed' };
+          default: return { label: status, cls: 'pill-queued' };
+        }
+      }
+
+      function toast(message, type = 'info') {
+        const node = document.createElement('div');
+        node.className = `toast ${type}`;
+        node.textContent = message;
+        el.toastWrap.appendChild(node);
+        setTimeout(() => node.remove(), 4200);
+      }
+
+      async function copyText(text, label = '已复制') {
+        try {
+          await navigator.clipboard.writeText(text);
+          toast(label, 'success');
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+          toast(label, 'success');
+        }
+      }
+
+      function isDirLocked() {
+        return Boolean(state.adminLockEnabled && !state.isAdmin);
+      }
+
+      function applyAdminModeUI() {
+        const locked = isDirLocked();
+        const showAdminControls = Boolean(state.adminLockEnabled);
+
+        el.adminUnlockBtn.style.display = showAdminControls && locked ? 'inline-flex' : 'none';
+        el.adminModePill.style.display = showAdminControls && !locked ? 'inline-flex' : 'none';
+        el.adminLockBtn.style.display = showAdminControls && !locked ? 'inline-flex' : 'none';
+
+        el.outputDirEditWrap.style.display = locked ? 'none' : 'flex';
+        el.outputDirLockedBox.style.display = locked ? 'flex' : 'none';
+        el.outputDirLabel.textContent = locked
+          ? '输出目录'
+          : '输出目录（转换完成后同名 .md 直接保存到此处）';
+        el.dirChips.style.display = locked ? 'none' : 'flex';
+        el.savePdfLabel.style.display = locked ? 'none' : 'inline-flex';
+        el.autoCleanCacheLabel.style.display = locked ? 'none' : 'inline-flex';
+        el.cleanCacheBtn.style.display = locked ? 'none' : 'inline-flex';
+        el.searchInput.placeholder = locked ? '搜索文件名...' : '搜索文件名或输出路径...';
+        if (locked) {
+          el.outputDir.value = '';
+        }
+      }
+
+      // ---- Config & Settings ----
+      async function loadConfig() {
+        try {
+          const res = await fetch('/api/config', { cache: 'no-store' });
+          if (res.status === 401) {
+            showLoginGate();
+            return;
+          }
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const cfg = await res.json();
+          state.config = cfg;
+          state.adminLockEnabled = Boolean(cfg.admin_lock_enabled);
+          state.isAdmin = cfg.is_admin !== false;
+          applyAdminModeUI();
+
+          el.outputDir.value = isDirLocked() ? '' : (cfg.default_output_dir || '');
+          el.tier.value = cfg.default_tier || 'basic';
+          el.ocr.value = cfg.default_ocr_mode || 'auto';
+          el.overwrite.checked = Boolean(cfg.default_overwrite);
+          el.savePdf.checked = Boolean(cfg.default_save_pdf);
+          el.omitImages.checked = Boolean(cfg.default_omit_images);
+          el.autoStart.checked = cfg.auto_start_conversion !== false;
+          el.autoCleanCache.checked = Boolean(cfg.auto_clean_upload_cache);
+          el.mineruBinLabel.textContent = cfg.mineru_available
+            ? `CLI: ${cfg.mineru_bin}`
+            : `未检测到 MinerU CLI (${cfg.mineru_bin})`;
+          if (cfg.db_path) el.dbPathLabel.textContent = cfg.db_path;
+          el.concurrencyHint.textContent = cfg.concurrency > 1
+            ? `队列并行度：最多同时转换 ${cfg.concurrency} 篇`
+            : '按队列顺序逐篇转换';
+          if (Array.isArray(cfg.supported_extensions) && cfg.supported_extensions.length) {
+            state.supportedExtensions = new Set(cfg.supported_extensions.map((x) => String(x).toLowerCase()));
+            el.fileInput.accept = cfg.supported_extensions.join(',');
+          }
+          if (cfg.cache) {
+            state.cache = cfg.cache;
+            renderCacheSummary();
+          }
+          renderDirChips();
+        } catch (err) {
+          toast(`读取配置失败：${err.message}`, 'error');
+        }
+      }
+
+      function renderDirChips() {
+        if (isDirLocked()) {
+          el.dirChips.innerHTML = '';
+          return;
+        }
+        const dirs = (state.config && state.config.suggested_dirs) || [];
+        if (!dirs.length) {
+          el.dirChips.innerHTML = '';
+          return;
+        }
+        const cur = el.outputDir.value.trim();
+        const home = (state.config && state.config.home_dir) || '';
+        const sep = (state.config && state.config.path_sep) || '/';
+        const shortName = (p) => {
+          if (!home) return p;
+          if (p === home) return '~';
+          if (p.startsWith(home + '/') || p.startsWith(home + '\\')) return '~' + sep + p.slice(home.length + 1);
+          return p;
+        };
+        el.dirChips.innerHTML =
+          '<span class="dir-chips-label">快捷目录：</span>' +
+          dirs.map((d) => {
+            const active = cur === d || cur === shortName(d) ? 'active' : '';
+            return `<button type="button" class="chip ${active}" data-dir="${esc(d)}">${esc(shortName(d))}</button>`;
+          }).join('');
+      }
+
+      function renderCacheSummary() {
+        const c = state.cache || {};
+        const total = c.total_cache_bytes || 0;
+        el.cleanCacheBtn.textContent = total > 0 ? `清理缓存 (${formatBytes(total)})` : '清理缓存';
+        el.cacheCompletedPdfVal.textContent = formatBytes(c.completed_upload_bytes || 0);
+        el.cacheCompletedPdfCnt.textContent = `${c.completed_upload_files || 0} 个缓存文件`;
+        el.cacheArtifactsVal.textContent = formatBytes(c.artifact_cache_bytes || 0);
+        el.cacheArtifactsCnt.textContent = `${c.artifact_cache_dirs || 0} 篇对照数据`;
+      }
+
+      async function persistSettings(opts = {}) {
+        if (isDirLocked()) return;
+        const { showToast = false, createDir = false } = opts;
+        try {
+          const res = await fetch('/api/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              default_output_dir: el.outputDir.value.trim(),
+              default_tier: el.tier.value,
+              default_ocr_mode: el.ocr.value,
+              default_overwrite: el.overwrite.checked,
+              default_save_pdf: el.savePdf.checked,
+              default_omit_images: el.omitImages.checked,
+              auto_start_conversion: el.autoStart.checked,
+              auto_clean_upload_cache: el.autoCleanCache.checked,
+              create_dir: createDir,
+            }),
+          });
+          if (res.status === 401) {
+            showLoginGate();
+            return;
+          }
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            throw new Error(data.detail || `HTTP ${res.status}`);
+          }
+          const updated = await res.json();
+          el.outputDir.value = updated.default_output_dir;
+          if (state.config && Array.isArray(updated.suggested_dirs)) {
+            state.config.suggested_dirs = updated.suggested_dirs;
+          }
+          renderDirChips();
+          if (showToast) {
+            toast(`已设为默认输出目录：${updated.default_output_dir}`, 'success');
+          }
+        } catch (err) {
+          toast(`保存设置失败：${err.message}`, 'error');
+        }
+      }
+
+      // ---- Sequential Per-File Uploader (non-blocking, stall-protected) ----
+      const UPLOAD_STALL_TIMEOUT_MS = 60000;
+
+      function renderUploadQueue() {
+        const list = state.uploadQueue;
+        if (!list.length) {
+          el.uploadQueuePanel.classList.remove('show');
+          el.uploadQueueList.innerHTML = '';
+          return;
+        }
+        el.uploadQueuePanel.classList.add('show');
+        const uploadingCnt = list.filter((x) => x.status === 'uploading').length;
+        const pendingCnt = list.filter((x) => x.status === 'pending').length;
+        const failedCnt = list.filter((x) => x.status === 'failed').length;
+
+        const summaryParts = [];
+        if (uploadingCnt) summaryParts.push(`正在上传 ${uploadingCnt} 篇`);
+        if (pendingCnt) summaryParts.push(`待上传 ${pendingCnt} 篇`);
+        if (failedCnt) summaryParts.push(`上传失败 ${failedCnt} 篇`);
+        el.uploadQueueSummary.textContent = `逐篇上传队列（${summaryParts.join(' · ')}）`;
+        el.retryFailedUploadsBtn.style.display = failedCnt > 0 ? 'inline-flex' : 'none';
+        el.clearFailedUploadsBtn.style.display = failedCnt > 0 ? 'inline-flex' : 'none';
+
+        el.uploadQueueList.innerHTML = list.map((item) => {
+          let badge = '<span class="pill pill-queued">等待上传</span>';
+          let actionHtml = `<button type="button" class="btn btn-sm" data-upload-action="remove" data-uid="${item.uid}">移除</button>`;
+          let barHtml = '';
+          let errHtml = '';
+
+          if (item.status === 'uploading') {
+            badge = `<span class="pill pill-running">上传中 ${item.pct}%</span>`;
+            actionHtml = `<button type="button" class="btn btn-danger btn-sm" data-upload-action="skip" data-uid="${item.uid}">跳过</button>`;
+            barHtml = `<div class="upload-mini-bar"><div class="upload-mini-fill" style="width:${item.pct}%"></div></div>`;
+          } else if (item.status === 'failed') {
+            badge = '<span class="pill pill-failed">上传失败</span>';
+            actionHtml = `
+              <button type="button" class="btn btn-primary btn-sm" data-upload-action="retry" data-uid="${item.uid}">重试上传</button>
+              <button type="button" class="btn btn-sm" data-upload-action="remove" data-uid="${item.uid}">移除</button>
+            `;
+            errHtml = `<div class="upload-row-err">${esc(item.error || '上传失败')}</div>`;
+          }
+
+          return `
+            <div class="upload-row">
+              <div class="upload-row-main">
+                <div class="upload-row-top">
+                  ${badge}
+                  <span class="upload-row-name">${esc(item.name)}</span>
+                  <span class="hint-inline">${formatBytes(item.size)}</span>
+                </div>
+                ${barHtml}
+                ${errHtml}
+              </div>
+              <div style="display:flex; gap:6px; flex-shrink:0;">${actionHtml}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function uploadSingleItem(item) {
+        return new Promise((resolve) => {
+          item.status = 'uploading';
+          item.pct = 0;
+          item.error = '';
+          renderUploadQueue();
+
+          const formData = new FormData();
+          formData.append('files', item.file, item.name);
+          formData.append('output_dir', item.output_dir);
+          formData.append('overwrite', item.overwrite ? 'true' : 'false');
+          formData.append('save_pdf', item.save_pdf ? 'true' : 'false');
+          formData.append('omit_images', item.omit_images ? 'true' : 'false');
+          formData.append('auto_start', item.batch.started ? 'true' : 'false');
+          formData.append('batch_id', item.batch.id || '');
+          formData.append('tier', item.tier);
+          formData.append('ocr_mode', item.ocr_mode);
+
+          const xhr = new XMLHttpRequest();
+          state.currentUploadXhr = xhr;
+          state.currentUploadUid = item.uid;
+
+          let lastLoaded = -1;
+          let stallTimer = null;
+          let abortedReason = '';
+
+          const resetStallTimer = () => {
+            clearTimeout(stallTimer);
+            stallTimer = setTimeout(() => {
+              abortedReason = '上传超时（60 秒无传输进度），已自动跳过并继续下一篇';
+              try { xhr.abort(); } catch {}
+            }, UPLOAD_STALL_TIMEOUT_MS);
+          };
+
+          const cleanup = () => {
+            clearTimeout(stallTimer);
+            if (state.currentUploadXhr === xhr) {
+              state.currentUploadXhr = null;
+              state.currentUploadUid = null;
+            }
+          };
+
+          xhr.open('POST', '/api/jobs/upload');
+          resetStallTimer();
+
+          xhr.upload.onprogress = (ev) => {
+            if (ev.loaded > lastLoaded) {
+              lastLoaded = ev.loaded;
+              resetStallTimer();
+            }
+            if (ev.lengthComputable && ev.total > 0) {
+              const pct = Math.min(100, Math.round((ev.loaded / ev.total) * 100));
+              if (pct !== item.pct) {
+                item.pct = pct;
+                renderUploadQueue();
+              }
+            }
+          };
+
+          xhr.onload = () => {
+            cleanup();
+            if (xhr.status === 401) {
+              showLoginGate();
+              resolve({ ok: false, authExpired: true, error: '登录已失效，请重新登录' });
+              return;
+            }
+            let data = {};
+            try { data = JSON.parse(xhr.responseText || '{}'); } catch {}
+            if (xhr.status >= 200 && xhr.status < 300) {
+              if (!isDirLocked() && data.output_dir) {
+                el.outputDir.value = data.output_dir;
+                if (state.config && Array.isArray(data.suggested_dirs)) {
+                  state.config.suggested_dirs = data.suggested_dirs;
+                }
+                renderDirChips();
+              }
+              resolve({ ok: true, data });
+            } else {
+              const msg = data.detail || (xhr.status === 413
+                ? '文件超出单请求大小上限（HTTP 413）'
+                : `HTTP ${xhr.status}`);
+              resolve({ ok: false, error: msg });
+            }
+          };
+
+          xhr.onerror = () => {
+            cleanup();
+            resolve({ ok: false, error: '网络连接中断，上传失败' });
+          };
+
+          xhr.onabort = () => {
+            cleanup();
+            if (item.skippedByUser) {
+              resolve({ ok: false, skipped: true, error: '已手动跳过上传' });
+            } else {
+              resolve({ ok: false, error: abortedReason || '上传已中止' });
+            }
+          };
+
+          xhr.send(formData);
+        });
+      }
+
+      async function pumpUploadQueue() {
+        if (state.uploadRunning) return;
+        state.uploadRunning = true;
+        try {
+          while (true) {
+            const next = state.uploadQueue.find((x) => x.status === 'pending');
+            if (!next) break;
+            const res = await uploadSingleItem(next);
+            if (res.ok) {
+              // Remove succeeded item from upload queue; it's now persisted in backend queue
+              const idx = state.uploadQueue.indexOf(next);
+              if (idx !== -1) state.uploadQueue.splice(idx, 1);
+              renderUploadQueue();
+              fetchJobs();
+            } else if (res.authExpired) {
+              next.status = 'pending';
+              next.pct = 0;
+              next.error = '';
+              renderUploadQueue();
+              break;
+            } else if (res.skipped) {
+              const idx = state.uploadQueue.indexOf(next);
+              if (idx !== -1) state.uploadQueue.splice(idx, 1);
+              toast(`已跳过上传：${next.name}`, 'info');
+              renderUploadQueue();
+            } else {
+              next.status = 'failed';
+              next.error = res.error || '上传失败';
+              next.skippedByUser = false;
+              toast(`上传失败（已继续后续文件）：${next.name} — ${next.error}`, 'error');
+              renderUploadQueue();
+            }
+          }
+        } finally {
+          state.uploadRunning = false;
+          renderUploadQueue();
+        }
+      }
+
+      function getFileExt(name) {
+        const s = String(name || '');
+        const dot = s.lastIndexOf('.');
+        return dot >= 0 ? s.slice(dot).toLowerCase() : '';
+      }
+
+      function uploadFiles(fileList) {
+        const files = Array.from(fileList || []);
+        el.fileInput.value = '';
+        if (!files.length) return;
+
+        const accepted = [];
+        const ignored = [];
+        for (const f of files) {
+          const ext = getFileExt(f.name);
+          if (f.name.startsWith('~$') && OFFICE_EXT_SET.has(ext)) {
+            ignored.push(f.name);
+          } else if (state.supportedExtensions.has(ext)) {
+            accepted.push(f);
+          } else {
+            ignored.push(f.name);
+          }
+        }
+        if (ignored.length) toast(`已忽略不支持或临时文件：${ignored.join('、')}`, 'error');
+        if (!accepted.length) return;
+
+        const batch = { id: `b_${Date.now()}_${state.uploadUidSeq}`, started: el.autoStart.checked };
+        const locked = isDirLocked();
+        const dirVal = locked ? '' : el.outputDir.value.trim();
+        const ovVal = el.overwrite.checked;
+        const pdfVal = locked ? false : el.savePdf.checked;
+        const omitImgVal = el.omitImages.checked;
+        const tierVal = el.tier.value;
+        const ocrVal = el.ocr.value;
+
+        for (const f of accepted) {
+          state.uploadQueue.push({
+            uid: state.uploadUidSeq++,
+            file: f,
+            name: f.name,
+            size: f.size,
+            output_dir: dirVal,
+            overwrite: ovVal,
+            save_pdf: pdfVal,
+            omit_images: omitImgVal,
+            tier: tierVal,
+            ocr_mode: ocrVal,
+            batch,
+            status: 'pending',
+            pct: 0,
+            error: '',
+            skippedByUser: false,
+          });
+        }
+        renderUploadQueue();
+        toast(
+          batch.started
+            ? `开始逐篇上传 ${accepted.length} 个文件，第 1 篇传完即自动开始转换`
+            : `开始逐篇上传 ${accepted.length} 个文件，第 1 篇传完后可点击「开始转换」`,
+          'info'
+        );
+        pumpUploadQueue();
+      }
+
+      // ---- Jobs Fetch & Render ----
+      async function fetchJobs() {
+        if (state.fetchInFlight) return;
+        state.fetchInFlight = true;
+        try {
+          const res = await fetch('/api/jobs?limit=300', { cache: 'no-store' });
+          if (res.status === 401) {
+            showLoginGate();
+            return;
+          }
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          state.jobs = data.jobs || [];
+          state.counts = data.counts || state.counts;
+          state.queuePaused = Boolean(data.queue_paused);
+          if (data.cache) {
+            state.cache = data.cache;
+            renderCacheSummary();
+          }
+          renderAll();
+          el.lastUpdatedLabel.textContent = `更新于 ${formatTime(data.server_time)}`;
+        } catch {
+          el.workerDot.className = 'dot offline';
+          el.workerStatusText.textContent = '服务连接中断';
+        } finally {
+          state.fetchInFlight = false;
+        }
+      }
+
+      function renderStatusHeader() {
+        const c = state.counts;
+        const activeCount = (c.running || 0) + (c.queued || 0) + (c.staged || 0);
+        if (c.running > 0) {
+          el.workerDot.className = 'dot busy';
+          const tail = state.queuePaused ? ' · 已暂停后续' : `（队列剩余 ${(c.queued || 0) + (c.staged || 0)} 篇）`;
+          el.workerStatusText.textContent = `正在转换${tail}`;
+        } else if (state.queuePaused && (c.queued || 0) > 0) {
+          el.workerDot.className = 'dot';
+          el.workerStatusText.textContent = `队列已暂停（${c.queued} 篇等待继续）`;
+        } else if ((c.queued || 0) > 0) {
+          el.workerDot.className = 'dot busy';
+          el.workerStatusText.textContent = `准备启动（队列 ${c.queued} 篇）`;
+        } else if ((c.staged || 0) > 0) {
+          el.workerDot.className = 'dot';
+          el.workerStatusText.textContent = `已上传 ${c.staged} 篇待开始`;
+        } else {
+          el.workerDot.className = 'dot';
+          el.workerStatusText.textContent = state.sseConnected ? '队列空闲 · 实时连接中' : '队列空闲';
+        }
+
+        el.cntAll.textContent = c.total || 0;
+        el.cntActive.textContent = activeCount;
+        el.cntCompleted.textContent = c.completed || 0;
+        el.cntSkipped.textContent = c.skipped || 0;
+        el.cntFailed.textContent = c.failed || 0;
+
+        if ((c.failed || 0) > 0) {
+          el.retryAllFailedBtn.style.display = 'inline-flex';
+          el.retryAllFailedBtn.textContent = `重试全部失败 (${c.failed})`;
+        } else {
+          el.retryAllFailedBtn.style.display = 'none';
+        }
+      }
+
+      function renderJobCard(job, opts = {}) {
+        const sm = statusMeta(job.status);
+        const locked = isDirLocked();
+        const queuePos = opts.queueIndex !== undefined ? `<span class="tag-mini">队列 #${opts.queueIndex + 1}</span>` : '';
+        const extLabel = (job.file_ext || getFileExt(job.filename) || '.pdf').replace(/^\./, '').toUpperCase();
+        const extTag = `<span class="tag-mini">${esc(extLabel)}</span>`;
+        const overwriteTag = job.overwrite ? `<span class="tag-mini">覆盖模式</span>` : '';
+        const pdfSavedTag = !locked && job.output_pdf_path ? `<span class="tag-mini accent">含原文件</span>` : '';
+        const omitImgTag = job.omit_images ? `<span class="tag-mini">无图片</span>` : '';
+        const retryTag = job.retry_count > 0 ? `<span class="tag-mini">第 ${job.retry_count} 次重试</span>` : '';
+        const tierTag = `<span class="tag-mini">${esc(job.tier || 'basic')}</span>`;
+        const ocrTag = job.ocr_mode && job.ocr_mode !== 'auto' ? `<span class="tag-mini">ocr:${esc(job.ocr_mode)}</span>` : '';
+
+        const isRunning = job.status === 'running';
+        const isQueued = job.status === 'queued';
+        const isStaged = job.status === 'staged';
+        const isCompleted = job.status === 'completed';
+        const isSkipped = job.status === 'skipped';
+        const isFailed = job.status === 'failed';
+
+        const durationText = isRunning
+          ? `<span class="live-elapsed" data-started="${esc(job.started_at || '')}">${formatLiveElapsed(job.started_at)}</span>`
+          : formatDuration(job.duration_seconds);
+
+        const actions = [];
+        if (isCompleted || isSkipped) {
+          const isVisualJob = (job.source_kind || 'pdf') === 'pdf' || (job.source_kind || '') === 'image';
+          const previewLabel = (isVisualJob && job.has_compare_blocks) ? '对照预览' : '预览';
+          actions.push(`<button class="btn btn-soft btn-sm" data-action="compare" data-id="${job.id}">${previewLabel}</button>`);
+          actions.push(`<a class="btn btn-sm" href="/api/jobs/${job.id}/download">下载 .md</a>`);
+        }
+        if (isFailed && job.can_retry) {
+          actions.push(`<button class="btn btn-primary btn-sm" data-action="retry" data-id="${job.id}">一键重试</button>`);
+        }
+        if ((isSkipped || isCompleted) && job.can_retry) {
+          actions.push(`<button class="btn btn-warn btn-sm" data-action="overwrite-retry" data-id="${job.id}">覆盖重转</button>`);
+        }
+        if (job.has_log && !isQueued && !isStaged) {
+          actions.push(`<button class="btn btn-sm" data-action="view-log" data-id="${job.id}">完整日志</button>`);
+        }
+        if (isQueued || isStaged || isRunning) {
+          actions.push(`<button class="btn btn-danger btn-sm" data-action="cancel" data-id="${job.id}">${isRunning ? '终止' : '取消'}</button>`);
+        } else {
+          actions.push(`<button class="btn btn-danger btn-sm" data-action="delete" data-id="${job.id}">删除</button>`);
+        }
+
+        let extraHtml = '';
+        if (isRunning) {
+          extraHtml = `<div class="live-progress-box">▶ ${esc(job.progress_line || '正在解析中...')}</div>`;
+        } else if (isSkipped && job.error_message) {
+          extraHtml = `<div class="notice-box notice-skipped">${esc(job.error_message)}</div>`;
+        } else if (isFailed) {
+          const tail = (job.log_tail || '').trim();
+          const tailLines = tail ? tail.split('\n').slice(-18).join('\n') : '';
+          const showFullTail = state.expandedLogs.has(job.id);
+          const displayTail = showFullTail ? tail : tailLines;
+          extraHtml = `
+            <div class="notice-box notice-failed">
+              <div><strong>失败原因：</strong>${esc(job.error_message || '未知错误')}</div>
+              ${tail ? `
+                <div style="margin-top:6px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <span style="font-size:12px; opacity:0.85;">报错日志尾部：</span>
+                  <button class="btn btn-sm" style="padding:2px 7px; font-size:11.5px;" data-action="toggle-tail" data-id="${job.id}">
+                    ${showFullTail ? '收起日志' : '展开更多尾部'}
+                  </button>
+                </div>
+                <pre class="log-tail-pre">${esc(displayTail)}</pre>
+              ` : ''}
+            </div>
+          `;
+        }
+
+        const outSizeText = job.output_size > 0 ? ` (${formatBytes(job.output_size)})` : '';
+        const pdfPathHtml = !locked && job.output_pdf_path
+          ? `<div class="job-path">
+               <span style="color:var(--text-muted);">原文件：</span>
+               <span class="path-code">${esc(job.output_pdf_path)}</span>
+             </div>`
+          : '';
+        const outPathRowHtml = locked
+          ? `<div class="job-path">
+               <span style="color:var(--text-muted);">输出文件：</span>
+               <span class="path-code">${esc(job.output_path)}${esc(outSizeText)}</span>
+             </div>`
+          : `<div class="job-path">
+               <span style="color:var(--text-muted);">输出路径：</span>
+               <span class="path-code">${esc(job.output_path)}${esc(outSizeText)}</span>
+               <button class="btn btn-sm" style="padding:2px 7px; font-size:11.5px;" data-action="copy-path" data-path="${esc(job.output_path)}">复制路径</button>
+             </div>`;
+
+        return `
+          <article class="job-item status-${esc(job.status)}" data-job-id="${job.id}">
+            <div class="job-top">
+              <div class="job-main">
+                <div class="job-title-row">
+                  <span class="pill ${sm.cls}">${sm.label}</span>
+                  ${queuePos}
+                  <span class="job-id">#${job.id}</span>
+                  <span class="job-name">${esc(job.filename)}</span>
+                  ${extTag}${tierTag}${ocrTag}${overwriteTag}${pdfSavedTag}${omitImgTag}${retryTag}
+                </div>
+                <div class="job-meta">
+                  <span>大小：${formatBytes(job.file_size)}</span>
+                  <span>提交：${formatTime(job.created_at)}</span>
+                  ${job.finished_at ? `<span>结束：${formatTime(job.finished_at)}</span>` : ''}
+                  <span>耗时：${durationText}</span>
+                </div>
+                ${outPathRowHtml}
+                ${pdfPathHtml}
+                ${extraHtml}
+              </div>
+              <div class="job-actions">
+                ${actions.join('')}
+              </div>
+            </div>
+          </article>
+        `;
+      }
+
+      function renderAll() {
+        renderStatusHeader();
+
+        const activeJobs = state.jobs.filter((j) => j.status === 'running' || j.status === 'queued' || j.status === 'staged');
+        if (activeJobs.length > 0) {
+          el.activeQueueCard.style.display = 'block';
+          el.activeQueueBadge.textContent = `${activeJobs.length} 篇在队列中`;
+
+          const stagedCount = state.counts.staged || 0;
+          const queuedCount = state.counts.queued || 0;
+          const runningCount = state.counts.running || 0;
+
+          if (stagedCount > 0 || (state.queuePaused && queuedCount > 0)) {
+            el.startQueueBtn.style.display = 'inline-flex';
+            const totalPending = stagedCount + (state.queuePaused ? queuedCount : 0);
+            el.startQueueBtn.textContent = state.queuePaused && stagedCount === 0
+              ? `▶ 继续转换 (${queuedCount})`
+              : `▶ 开始转换 (${totalPending})`;
+          } else {
+            el.startQueueBtn.style.display = 'none';
+          }
+
+          if (!state.queuePaused && (runningCount > 0 || queuedCount > 0)) {
+            el.pauseQueueBtn.style.display = 'inline-flex';
+          } else {
+            el.pauseQueueBtn.style.display = 'none';
+          }
+
+          if (state.queuePaused) {
+            el.queueStateHint.textContent = '队列已暂停：当前转换完成后将停下，点击「继续转换」恢复';
+          } else if (stagedCount > 0 && runningCount === 0 && queuedCount === 0) {
+            el.queueStateHint.textContent = '已就绪：点击「开始转换」立即开始，后续上传的文件也会自动接力转换';
+          } else {
+            el.queueStateHint.textContent = '按加入顺序逐个执行，单个失败不会阻塞后续任务';
+          }
+
+          el.activeQueueList.innerHTML = activeJobs
+            .map((j, idx) => renderJobCard(j, { queueIndex: idx }))
+            .join('');
+        } else {
+          el.activeQueueCard.style.display = 'none';
+          el.activeQueueList.innerHTML = '';
+        }
+
+        const q = state.search.trim().toLowerCase();
+        const filtered = state.jobs.filter((j) => {
+          if (state.filter === 'active') {
+            if (j.status !== 'running' && j.status !== 'queued' && j.status !== 'staged') return false;
+          } else if (state.filter !== 'all') {
+            if (j.status !== state.filter) return false;
+          }
+          if (q) {
+            const hay = `${j.filename} ${j.output_path} ${j.error_message || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        if (!filtered.length) {
+          el.historyList.innerHTML = `<div class="empty-state">${
+            state.jobs.length === 0
+              ? '还没有转换记录。将文档或图片拖入上方区域即可开始批量转换。'
+              : '当前筛选条件下没有匹配的记录。'
+          }</div>`;
+        } else {
+          el.historyList.innerHTML = filtered.map((j) => renderJobCard(j)).join('');
+        }
+      }
+
+      // ---- Split-Pane PDF <-> Markdown Compare Viewer (Server-Rendered PDFium WebP + Red Boxes) ----
+      const cmp = {
+        open: false,
+        openSeq: 0,
+        jobId: null,
+        data: null,
+        observer: null,
+        resizeObserver: null,
+        resizeFrame: 0,
+        scale: 1.0,
+        fitWidth: true,
+        currentPage: 1,
+        numPages: 0,
+        pageViews: new Map(), // pageNum (1-based) -> { wrap, img, loading, pageIdx, baseW, baseH, loaded }
+        blocksById: new Map(),
+        blockOrder: [],
+        selectedBlockId: null,
+        hoveredBlockId: null,
+        rightMode: 'blocks', // 'blocks' | 'raw'
+      };
+
+      function destroyComparePdf() {
+        if (cmp.observer) {
+          cmp.observer.disconnect();
+          cmp.observer = null;
+        }
+        if (cmp.resizeObserver) {
+          cmp.resizeObserver.disconnect();
+          cmp.resizeObserver = null;
+        }
+        cancelAnimationFrame(cmp.resizeFrame);
+        cmp.pageViews.clear();
+      }
+
+      function closeCompareModal() {
+        cmp.openSeq++;
+        cmp.open = false;
+        el.compareBackdrop.classList.remove('open');
+        destroyComparePdf();
+        el.pdfScroll.innerHTML = '';
+        el.mdScroll.innerHTML = '';
+        cmp.data = null;
+        cmp.selectedBlockId = null;
+        cmp.hoveredBlockId = null;
+      }
+
+      function renderInlineMd(text) {
+        let s = esc(text || '');
+        s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+        s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+        return s;
+      }
+
+      function renderPipeTableHtml(mdTable) {
+        const lines = mdTable.trim().split('\n').map((l) => l.trim()).filter(Boolean);
+        if (lines.length < 2) return `<p>${renderInlineMd(mdTable)}</p>`;
+        const splitRow = (line) => line.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+        const headerCells = splitRow(lines[0]);
+        const isSep = /^[\|\s:-]+$/.test(lines[1]);
+        const bodyLines = isSep ? lines.slice(2) : lines.slice(1);
+        const ths = headerCells.map((c) => `<th>${renderInlineMd(c)}</th>`).join('');
+        const trs = bodyLines.map((ln) => {
+          const cells = splitRow(ln);
+          return `<tr>${cells.map((c) => `<td>${renderInlineMd(c)}</td>`).join('')}</tr>`;
+        }).join('');
+        return `<div class="md-table-wrap"><table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`;
+      }
+
+      function sanitizeHtmlTable(rawHtml) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(rawHtml, 'text/html');
+        const allowed = new Set(['TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD', 'BR', 'SUP', 'SUB', 'STRONG', 'EM', 'B', 'I']);
+        const cleanNode = (node) => {
+          if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent || '');
+          if (node.nodeType !== Node.ELEMENT_NODE) return document.createDocumentFragment();
+          if (node.tagName === 'SCRIPT' || node.tagName === 'STYLE') return document.createDocumentFragment();
+          if (!allowed.has(node.tagName)) {
+            const frag = document.createDocumentFragment();
+            for (const ch of Array.from(node.childNodes)) frag.appendChild(cleanNode(ch));
+            return frag;
+          }
+          const out = document.createElement(node.tagName.toLowerCase());
+          if (node.tagName === 'TD' || node.tagName === 'TH') {
+            const cs = node.getAttribute('colspan');
+            const rs = node.getAttribute('rowspan');
+            if (cs && /^\d+$/.test(cs)) out.setAttribute('colspan', cs);
+            if (rs && /^\d+$/.test(rs)) out.setAttribute('rowspan', rs);
+          }
+          for (const ch of Array.from(node.childNodes)) out.appendChild(cleanNode(ch));
+          return out;
+        };
+        const tbl = doc.body.querySelector('table');
+        if (!tbl) return `<p>${renderInlineMd(rawHtml)}</p>`;
+        const wrap = document.createElement('div');
+        wrap.className = 'md-table-wrap';
+        wrap.appendChild(cleanNode(tbl));
+        return wrap.outerHTML;
+      }
+
+      function renderBlockBodyHtml(blk) {
+        const type = blk.type || 'text';
+        const content = (blk.content || '').trim();
+        const caps = (blk.captions || []).map((c) => c.content).filter(Boolean);
+        const fns = (blk.footnotes || []).map((f) => f.content).filter(Boolean);
+        const capHtml = caps.length ? `<div class="md-caption">${caps.map((c) => renderInlineMd(c)).join('<br>')}</div>` : '';
+        const fnHtml = fns.length ? `<div class="md-caption" style="font-size:11.5px;">${fns.map((f) => renderInlineMd(f)).join('<br>')}</div>` : '';
+
+        if (type === 'doc_title' || type === 'paragraph_title' || type === 'title') {
+          const lvl = Math.min(3, Math.max(1, Number(blk.level) || (type === 'doc_title' ? 1 : 2)));
+          return `<h${lvl}>${renderInlineMd(content)}</h${lvl}>`;
+        }
+        if (type === 'equation' || type === 'interline_equation') {
+          return `
+            <div class="md-equation-box">
+              ${blk.image_url ? `<img class="md-equation-img" src="${esc(blk.image_url)}" alt="equation" loading="lazy" />` : ''}
+              ${content ? `<pre class="md-equation-code">${esc(content)}</pre>` : ''}
+            </div>
+          `;
+        }
+        if (type === 'image' || type === 'chart') {
+          return `
+            <div class="md-figure">
+              ${blk.image_url ? `<img src="${esc(blk.image_url)}" alt="${esc(caps[0] || type)}" loading="lazy" />` : '<div class="hint-inline">[图片]</div>'}
+              ${content ? `<p style="margin-top:6px;">${renderInlineMd(content)}</p>` : ''}
+              ${capHtml}${fnHtml}
+            </div>
+          `;
+        }
+        if (type === 'table') {
+          let tblHtml = '';
+          if (/<table[\s>]/i.test(content)) {
+            tblHtml = sanitizeHtmlTable(content);
+          } else if (content.includes('|')) {
+            tblHtml = renderPipeTableHtml(content);
+          } else {
+            tblHtml = `<p>${renderInlineMd(content)}</p>`;
+          }
+          return `${capHtml}${tblHtml}${fnHtml}`;
+        }
+        return `<p>${renderInlineMd(content || '(空区块)')}</p>${capHtml}${fnHtml}`;
+      }
+
+      function blockCopyText(blk) {
+        const parts = [];
+        if (blk.content) parts.push(blk.content);
+        for (const c of blk.captions || []) if (c.content) parts.push(c.content);
+        for (const f of blk.footnotes || []) if (f.content) parts.push(f.content);
+        return parts.join('\n').trim();
+      }
+
+      function renderRightPane() {
+        if (!cmp.data) return;
+        const useRaw = cmp.rightMode === 'raw' || !cmp.data.has_blocks;
+        el.modeBlocksBtn.classList.toggle('active', !useRaw);
+        el.modeRawBtn.classList.toggle('active', useRaw);
+
+        if (useRaw) {
+          if (cmp.data.md_exists === false) {
+            el.mdPaneStatus.textContent = '输出目录中的 .md 文件已不存在';
+            el.mdScroll.innerHTML = '<div class="empty-state">输出目录中的 .md 文件已被移走或删除。</div>';
+            return;
+          }
+          el.mdPaneStatus.textContent = cmp.data.markdown_truncated
+            ? `Markdown 原文（预览前 512 KB，点击「复制 MD」或「下载 .md」可获取完整 ${formatBytes(cmp.data.output_size)}）`
+            : `Markdown 原文（${formatBytes(cmp.data.output_size)}）`;
+          el.mdScroll.innerHTML = `<pre class="md-raw-pre">${esc(cmp.data.markdown || '(无 Markdown 内容)')}</pre>`;
+          return;
+        }
+
+        const totalBlocks = cmp.blockOrder.length;
+        const hasVisual = Boolean(cmp.data.has_visual_pages);
+        el.mdPaneStatus.textContent = hasVisual
+          ? `共 ${cmp.data.pages.length} 页 · ${totalBlocks} 个识别分段（点击任意分段定位左侧红框）`
+          : `共 ${totalBlocks} 个识别分段（原生文档解析，无需原页渲染）`;
+
+        const htmlParts = [];
+        for (const page of cmp.data.pages) {
+          const pageNo = page.page_idx + 1;
+          htmlParts.push(`<div class="md-page-divider" data-md-page="${pageNo}">第 ${pageNo} 页</div>`);
+          for (const blk of page.blocks) {
+            const label = BLOCK_TYPE_LABELS[blk.type] || blk.type;
+            const mutedCls = MUTED_TYPES.has(blk.type) ? 'type-muted' : '';
+            const selCls = cmp.selectedBlockId === blk.id ? 'selected' : '';
+            htmlParts.push(`
+              <div class="md-block ${mutedCls} ${selCls}" data-block-id="${esc(blk.id)}" data-page="${pageNo}">
+                <div class="md-block-head">
+                  <span><span class="md-type-chip">${esc(label)}</span> · P${pageNo}</span>
+                  <button type="button" class="md-copy-blk" data-copy-block="${esc(blk.id)}">复制本段</button>
+                </div>
+                <div class="md-content">${renderBlockBodyHtml(blk)}</div>
+              </div>
+            `);
+          }
+        }
+        el.mdScroll.innerHTML = htmlParts.join('') || '<div class="empty-state">未解析出分段内容</div>';
+      }
+
+      function applyHoverSync(blockId) {
+        if (cmp.hoveredBlockId === blockId) return;
+        if (cmp.hoveredBlockId) {
+          el.pdfScroll.querySelectorAll(`.pdf-bbox[data-block-id="${CSS.escape(cmp.hoveredBlockId)}"]`).forEach((n) => n.classList.remove('hovered'));
+          const prevMd = el.mdScroll.querySelector(`.md-block[data-block-id="${CSS.escape(cmp.hoveredBlockId)}"]`);
+          if (prevMd) prevMd.classList.remove('hovered');
+        }
+        cmp.hoveredBlockId = blockId;
+        if (blockId) {
+          el.pdfScroll.querySelectorAll(`.pdf-bbox[data-block-id="${CSS.escape(blockId)}"]`).forEach((n) => n.classList.add('hovered'));
+          const nextMd = el.mdScroll.querySelector(`.md-block[data-block-id="${CSS.escape(blockId)}"]`);
+          if (nextMd) nextMd.classList.add('hovered');
+        }
+      }
+
+      function ensurePdfPageLoaded(pageNo) {
+        const pv = cmp.pageViews.get(pageNo);
+        if (!pv || pv.loaded) return;
+        pv.loaded = true;
+        const ver = cmp.data && cmp.data.finished_at ? `?v=${encodeURIComponent(cmp.data.finished_at)}` : '';
+        pv.img.src = `/api/jobs/${cmp.jobId}/pdf-page/${pv.pageIdx}${ver}`;
+      }
+
+      async function selectBlock(blockId, source) {
+        const blk = cmp.blocksById.get(blockId);
+        if (!blk) return;
+        cmp.selectedBlockId = blockId;
+
+        el.pdfScroll.querySelectorAll('.pdf-bbox.selected').forEach((n) => n.classList.remove('selected'));
+        el.mdScroll.querySelectorAll('.md-block.selected').forEach((n) => n.classList.remove('selected'));
+
+        const pdfBoxes = el.pdfScroll.querySelectorAll(`.pdf-bbox[data-block-id="${CSS.escape(blockId)}"]`);
+        pdfBoxes.forEach((n) => n.classList.add('selected'));
+
+        const mdNode = el.mdScroll.querySelector(`.md-block[data-block-id="${CSS.escape(blockId)}"]`);
+        if (mdNode) mdNode.classList.add('selected');
+
+        const pageNo = blk.page_idx + 1;
+        const label = BLOCK_TYPE_LABELS[blk.type] || blk.type;
+        el.selectedBlockInfo.textContent = `已选中：第 ${pageNo} 页 · ${label}`;
+        updatePdfPageIndicator(pageNo);
+
+        if (source === 'pdf' || source === 'both') {
+          if (cmp.rightMode !== 'blocks' && cmp.data.has_blocks) {
+            cmp.rightMode = 'blocks';
+            renderRightPane();
+          }
+          const targetMd = el.mdScroll.querySelector(`.md-block[data-block-id="${CSS.escape(blockId)}"]`);
+          if (targetMd) {
+            targetMd.classList.add('selected');
+            targetMd.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }
+        if (source === 'md' || source === 'both') {
+          ensurePdfPageLoaded(pageNo);
+          const firstBox = pdfBoxes[0];
+          if (firstBox) {
+            firstBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } else {
+            scrollToPdfPage(pageNo);
+          }
+          updatePdfPageIndicator(pageNo);
+        }
+      }
+
+      function updatePdfPageIndicator(pageNo) {
+        cmp.currentPage = pageNo;
+        el.pdfPageInput.value = String(pageNo);
+        el.pdfPrevBtn.disabled = pageNo <= 1;
+        el.pdfNextBtn.disabled = pageNo >= cmp.numPages;
+      }
+
+      function computeFitScale(baseWidth) {
+        const avail = Math.max(280, el.pdfScroll.clientWidth - 40);
+        return Math.min(2.6, Math.max(0.15, avail / baseWidth));
+      }
+
+      function applyPdfScale(newScale) {
+        cmp.scale = Math.min(3.0, Math.max(0.15, newScale));
+        el.pdfScaleLabel.textContent = `${Math.round(cmp.scale * 100)}%`;
+        for (const pv of cmp.pageViews.values()) {
+          pv.wrap.style.width = `${Math.round(pv.baseW * cmp.scale)}px`;
+          pv.wrap.style.height = `${Math.round(pv.baseH * cmp.scale)}px`;
+        }
+      }
+
+      function scrollToPdfPage(pageNo) {
+        const clamped = Math.min(cmp.numPages, Math.max(1, pageNo));
+        const pv = cmp.pageViews.get(clamped);
+        if (pv) {
+          ensurePdfPageLoaded(clamped);
+          pv.wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          updatePdfPageIndicator(clamped);
+        }
+      }
+
+      async function loadComparePdf() {
+        destroyComparePdf();
+        el.pdfScroll.innerHTML = '';
+
+        const isVisualFormat = cmp.data.source_kind === 'pdf' || cmp.data.source_kind === 'image';
+        const pdfPages = (cmp.data && cmp.data.pdf_pages) || [];
+
+        if (!isVisualFormat) {
+          el.compareBody.classList.add('single-pane');
+          el.compareVisualControls.style.display = 'none';
+          cmp.numPages = 0;
+          return;
+        }
+
+        el.compareBody.classList.remove('single-pane');
+        el.compareVisualControls.style.display = 'inline-flex';
+        el.comparePageNav.style.display = pdfPages.length > 1 ? 'inline-flex' : 'none';
+
+        if (!cmp.data.has_pdf || !pdfPages.length) {
+          el.pdfPaneStatus.textContent = '源文件缓存已清理（当前仅展示 Markdown 结果）';
+          el.pdfPageTotal.textContent = '/ 0';
+          cmp.numPages = 0;
+          el.pdfScroll.innerHTML = isDirLocked()
+            ? '<div class="empty-state">该任务的源文件缓存已清理，当前仅展示 Markdown 结果。</div>'
+            : '<div class="empty-state">该任务的源文件已从缓存清理，因此无法渲染左侧原页。<br>提示：如需长期保留对照预览，可在设置中勾选「同时保存原文件到输出目录」。</div>';
+          return;
+        }
+
+        cmp.numPages = pdfPages.length;
+        el.pdfPageTotal.textContent = `/ ${pdfPages.length}`;
+        el.pdfPageInput.max = String(pdfPages.length);
+        updatePdfPageIndicator(1);
+
+        const firstW = Number(pdfPages[0].width_pt) || 612;
+        cmp.fitWidth = true;
+        cmp.scale = computeFitScale(firstW);
+        el.pdfScaleLabel.textContent = `${Math.round(cmp.scale * 100)}%`;
+
+        const blocksByPage = new Map();
+        for (const page of cmp.data.pages || []) {
+          blocksByPage.set(page.page_idx + 1, page.blocks || []);
+        }
+
+        cmp.observer = new IntersectionObserver(
+          (entries) => {
+            let bestPage = null;
+            let bestRatio = 0;
+            for (const entry of entries) {
+              const pNo = Number(entry.target.dataset.pageNo);
+              if (entry.isIntersecting) {
+                ensurePdfPageLoaded(pNo);
+                if (entry.intersectionRatio > bestRatio) {
+                  bestRatio = entry.intersectionRatio;
+                  bestPage = pNo;
+                }
+              }
+            }
+            if (bestPage !== null) updatePdfPageIndicator(bestPage);
+          },
+          { root: el.pdfScroll, rootMargin: '400px 0px', threshold: [0.01, 0.25, 0.6] }
+        );
+
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < pdfPages.length; i++) {
+          const info = pdfPages[i];
+          const pageIdx = Number(info.page_idx ?? i);
+          const pageNo = i + 1;
+          const baseW = Number(info.width_pt) || 612;
+          const baseH = Number(info.height_pt) || 792;
+
+          const wrap = document.createElement('div');
+          wrap.className = 'pdf-page-wrap';
+          wrap.dataset.pageNo = String(pageNo);
+          wrap.style.width = `${Math.round(baseW * cmp.scale)}px`;
+          wrap.style.height = `${Math.round(baseH * cmp.scale)}px`;
+
+          const img = document.createElement('img');
+          img.className = 'pdf-page-img';
+          img.alt = `第 ${pageNo} 页`;
+          img.decoding = 'async';
+
+          const loading = document.createElement('div');
+          loading.className = 'pdf-page-loading';
+          loading.textContent = `加载第 ${pageNo} 页...`;
+
+          img.addEventListener('load', () => { loading.style.display = 'none'; });
+          img.addEventListener('error', () => { loading.textContent = `第 ${pageNo} 页渲染失败`; });
+
+          const badge = document.createElement('div');
+          badge.className = 'pdf-page-badge';
+          badge.textContent = `${pageNo} / ${pdfPages.length}`;
+
+          const bboxLayer = document.createElement('div');
+          bboxLayer.className = 'pdf-bbox-layer';
+
+          const pageBlocks = blocksByPage.get(pageNo) || [];
+          for (const blk of pageBlocks) {
+            const label = BLOCK_TYPE_LABELS[blk.type] || blk.type;
+            const mutedCls = MUTED_TYPES.has(blk.type) ? 'type-muted' : '';
+            const boxes = [];
+            if (blk.bbox) boxes.push(blk.bbox);
+            for (const cap of blk.captions || []) if (cap.bbox) boxes.push(cap.bbox);
+
+            for (const b of boxes) {
+              const [x0, y0, x1, y1] = b;
+              const boxEl = document.createElement('div');
+              boxEl.className = `pdf-bbox ${mutedCls}`;
+              boxEl.dataset.blockId = blk.id;
+              boxEl.style.left = `${(x0 * 100).toFixed(3)}%`;
+              boxEl.style.top = `${(y0 * 100).toFixed(3)}%`;
+              boxEl.style.width = `${Math.max(0.4, (x1 - x0) * 100).toFixed(3)}%`;
+              boxEl.style.height = `${Math.max(0.4, (y1 - y0) * 100).toFixed(3)}%`;
+              boxEl.title = `${label}（点击定位右侧分段）`;
+
+              const tag = document.createElement('span');
+              tag.className = 'pdf-bbox-tag';
+              tag.textContent = label;
+              boxEl.appendChild(tag);
+              bboxLayer.appendChild(boxEl);
+            }
+          }
+
+          wrap.append(img, loading, bboxLayer, badge);
+          frag.appendChild(wrap);
+          cmp.pageViews.set(pageNo, {
+            wrap,
+            img,
+            loading,
+            pageIdx,
+            baseW,
+            baseH,
+            loaded: false,
+          });
+          cmp.observer.observe(wrap);
+        }
+
+        el.pdfScroll.appendChild(frag);
+        const kindLabel = cmp.data.source_kind === 'image' ? '源图片' : `共 ${pdfPages.length} 页`;
+        el.pdfPaneStatus.textContent = cmp.data.has_blocks
+          ? `${kindLabel}（点击任意红框定位右侧对应分段）`
+          : `${kindLabel}（该记录无红框坐标数据）`;
+
+        if (typeof ResizeObserver !== 'undefined') {
+          cmp.resizeObserver = new ResizeObserver(() => {
+            if (!cmp.open || !cmp.fitWidth) return;
+            cancelAnimationFrame(cmp.resizeFrame);
+            cmp.resizeFrame = requestAnimationFrame(() => {
+              const pv1 = cmp.pageViews.get(1);
+              if (pv1) applyPdfScale(computeFitScale(pv1.baseW));
+            });
+          });
+          cmp.resizeObserver.observe(el.pdfScroll);
+        }
+
+        ensurePdfPageLoaded(1);
+        if (pdfPages.length >= 2) ensurePdfPageLoaded(2);
+      }
+
+      async function openCompareModal(jobId) {
+        const seq = ++cmp.openSeq;
+        try {
+          const res = await fetch(`/api/jobs/${jobId}/compare`, { cache: 'no-store' });
+          if (res.status === 401) {
+            showLoginGate();
+            return;
+          }
+          if (!res.ok) {
+            const d = await res.json().catch(() => ({}));
+            throw new Error(d.detail || `HTTP ${res.status}`);
+          }
+          const data = await res.json();
+          if (seq !== cmp.openSeq) return;
+          cmp.open = true;
+          cmp.jobId = jobId;
+          cmp.data = data;
+          cmp.blocksById.clear();
+          cmp.blockOrder = [];
+          cmp.selectedBlockId = null;
+          cmp.hoveredBlockId = null;
+          cmp.rightMode = data.has_blocks ? 'blocks' : 'raw';
+
+          for (const page of data.pages || []) {
+            for (const blk of page.blocks || []) {
+              cmp.blocksById.set(blk.id, blk);
+              cmp.blockOrder.push(blk.id);
+            }
+          }
+
+          el.compareTitle.textContent = `${data.filename}`;
+          el.modeBlocksBtn.textContent = data.has_visual_pages ? '分段对照' : '分段视图';
+          el.compareOutputPath.textContent = data.output_path || '';
+          el.compareOutputPath.title = data.output_path || '';
+          el.compareDownloadBtn.href = `/api/jobs/${jobId}/download`;
+          el.compareDownloadBtn.style.display = data.md_exists === false ? 'none' : 'inline-flex';
+          el.selectedBlockInfo.textContent = '';
+
+          el.pdfScroll.classList.toggle('hide-boxes', !el.toggleBoxesCheckbox.checked);
+          el.pdfScroll.classList.toggle('hide-hf', el.toggleHideHFCheckbox.checked);
+          el.mdScroll.classList.toggle('hide-hf', el.toggleHideHFCheckbox.checked);
+
+          el.compareBackdrop.classList.add('open');
+          renderRightPane();
+          await loadComparePdf();
+        } catch (err) {
+          if (seq !== cmp.openSeq) return;
+          toast(`打开对照预览失败：${err.message}`, 'error');
+        }
+      }
+
+      // ---- Delete & Cache Modals ----
+      function openDeleteModal(job) {
+        state.pendingDeleteJob = job;
+        const locked = isDirLocked();
+        el.deleteModalTitle.textContent = `删除任务 #${job.id}`;
+        el.deleteMdCheckbox.checked = false;
+        el.deleteOutputPdfCheckbox.checked = false;
+
+        if (locked) {
+          el.deleteModalDesc.textContent = `将删除「${job.filename}」的历史记录（不会删除服务端输出目录中的文件）。`;
+          el.deleteMdCard.style.display = 'none';
+          el.deletePdfCard.style.display = 'none';
+        } else {
+          el.deleteModalDesc.textContent = `将删除「${job.filename}」的历史记录以及内部缓存。默认不删除输出目录中的文件：`;
+          el.deleteMdCard.style.display = 'block';
+          el.deleteMdPath.textContent = job.output_path || '';
+          if (job.output_pdf_path) {
+            el.deletePdfCard.style.display = 'block';
+            el.deleteOutputExtLabel.textContent = job.file_ext || getFileExt(job.output_pdf_path) || '.pdf';
+            el.deleteOutputPdfPath.textContent = job.output_pdf_path;
+          } else {
+            el.deletePdfCard.style.display = 'none';
+          }
+        }
+        el.deleteBackdrop.classList.add('open');
+      }
+
+      function closeDeleteModal() {
+        state.pendingDeleteJob = null;
+        el.deleteBackdrop.classList.remove('open');
+      }
+
+      async function confirmDeleteJob() {
+        const job = state.pendingDeleteJob;
+        if (!job) return;
+        el.deleteConfirmBtn.disabled = true;
+        try {
+          const qs = new URLSearchParams({
+            delete_md: el.deleteMdCheckbox.checked ? 'true' : 'false',
+            delete_output_pdf: el.deleteOutputPdfCheckbox.checked ? 'true' : 'false',
+          });
+          const res = await fetch(`/api/jobs/${job.id}?${qs.toString()}`, { method: 'DELETE' });
+          if (res.status === 401) {
+            closeDeleteModal();
+            showLoginGate();
+            return;
+          }
+          if (!res.ok) {
+            const d = await res.json().catch(() => ({}));
+            throw new Error(d.detail || `HTTP ${res.status}`);
+          }
+          const result = await res.json();
+          const extras = [];
+          if (result.deleted_md) extras.push('已同时删除 .md');
+          if (result.deleted_output_pdf) extras.push('已同时删除输出原文件');
+          toast(`已删除记录 #${job.id}${extras.length ? '（' + extras.join('、') + '）' : ''}`, 'success');
+          closeDeleteModal();
+          fetchJobs();
+        } catch (err) {
+          toast(`删除失败：${err.message}`, 'error');
+        } finally {
+          el.deleteConfirmBtn.disabled = false;
+        }
+      }
+
+      async function openCacheModal() {
+        try {
+          const res = await fetch('/api/cache/stats', { cache: 'no-store' });
+          if (res.ok) {
+            state.cache = await res.json();
+            renderCacheSummary();
+          }
+        } catch {}
+        el.cacheBackdrop.classList.add('open');
+      }
+
+      function closeCacheModal() {
+        el.cacheBackdrop.classList.remove('open');
+      }
+
+      async function runCleanCache(scope, btn) {
+        btn.disabled = true;
+        try {
+          const res = await fetch('/api/cache/clean', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ scope }),
+          });
+          if (res.status === 401) {
+            closeCacheModal();
+            showLoginGate();
+            return;
+          }
+          if (!res.ok) {
+            const d = await res.json().catch(() => ({}));
+            throw new Error(d.detail || `HTTP ${res.status}`);
+          }
+          const data = await res.json();
+          state.cache = data.cache || state.cache;
+          renderCacheSummary();
+          toast(
+            `已释放 ${formatBytes(data.freed_bytes || 0)}（清理 ${data.removed_pdfs || 0} 个缓存源文件${data.removed_artifacts ? `，${data.removed_artifacts} 篇对照数据` : ''}）`,
+            'success'
+          );
+          fetchJobs();
+        } catch (err) {
+          toast(`清理缓存失败：${err.message}`, 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      // ---- Server Folder Picker Modal ----
+      const dirPicker = { current: '', parent: '' };
+
+      async function loadDirBrowser(path, opts = {}) {
+        const { fallback = false } = opts;
+        el.dirListBox.innerHTML = '<div class="empty-state" style="padding: 20px;">正在读取目录...</div>';
+        try {
+          const params = new URLSearchParams();
+          if (path) params.set('path', path);
+          if (fallback) params.set('fallback', 'true');
+          const qs = params.toString() ? `?${params.toString()}` : '';
+          const res = await fetch(`/api/dirs${qs}`, { cache: 'no-store' });
+          if (res.status === 401) {
+            closeDirModal();
+            showLoginGate();
+            return;
+          }
+          if (res.status === 403) {
+            closeDirModal();
+            state.isAdmin = false;
+            applyAdminModeUI();
+            openAdminLoginModal();
+            return;
+          }
+          if (!res.ok) {
+            const d = await res.json().catch(() => ({}));
+            throw new Error(d.detail || `HTTP ${res.status}`);
+          }
+          const data = await res.json();
+          dirPicker.current = data.current || '';
+          dirPicker.parent = data.parent || '';
+          el.dirCurrentPath.textContent = data.current || '';
+          el.dirUpBtn.disabled = !data.can_go_up;
+
+          const roots = data.roots || [];
+          el.dirPickerRoots.innerHTML = roots.length > 1
+            ? '<span class="dir-chips-label">根目录：</span>' + roots.map((r) =>
+                `<button type="button" class="chip" data-pick-root="${esc(r.path)}">${esc(r.label)}</button>`
+              ).join('')
+            : '';
+
+          const subs = data.subdirs || [];
+          if (!subs.length) {
+            el.dirListBox.innerHTML = '<div class="empty-state" style="padding: 20px;">此目录下暂无子文件夹（可直接点「选定并设为默认」，或在下方新建）</div>';
+          } else {
+            el.dirListBox.innerHTML = subs.map((s) =>
+              `<button type="button" class="dir-row" data-pick-dir="${esc(s.path)}"><span>📁</span><span>${esc(s.name)}</span></button>`
+            ).join('');
+          }
+        } catch (err) {
+          el.dirListBox.innerHTML = `<div class="empty-state" style="padding: 20px; color: var(--danger);">${esc(err.message)}</div>`;
+        }
+      }
+
+      function openDirModal() {
+        if (isDirLocked()) {
+          openAdminLoginModal();
+          return;
+        }
+        el.dirNewNameInput.value = '';
+        el.dirBackdrop.classList.add('open');
+        loadDirBrowser(el.outputDir.value.trim(), { fallback: true });
+      }
+
+      function closeDirModal() {
+        el.dirBackdrop.classList.remove('open');
+      }
+
+      function openAdminLoginModal() {
+        el.adminLoginErr.textContent = '';
+        el.adminPasswordInput.value = '';
+        el.adminLoginBackdrop.classList.add('open');
+        setTimeout(() => el.adminPasswordInput.focus(), 50);
+      }
+
+      function closeAdminLoginModal() {
+        el.adminLoginBackdrop.classList.remove('open');
+      }
+
+      // ---- Auth Gate ----
+      let appBooted = false;
+      let timersStarted = false;
+
+      function showLoginGate() {
+        if (evtSource) { try { evtSource.close(); } catch {} evtSource = null; }
+        clearTimeout(sseReconnectTimer);
+        state.sseConnected = false;
+        el.appContainer.style.display = 'none';
+        el.loginView.classList.add('show');
+        el.loginErr.textContent = '';
+        setTimeout(() => el.loginPasswordInput.focus(), 50);
+      }
+
+      function showAppView(authEnabled) {
+        el.loginView.classList.remove('show');
+        el.appContainer.style.display = 'block';
+        el.logoutBtn.style.display = authEnabled ? 'inline-flex' : 'none';
+      }
+
+      async function bootApp(authEnabled) {
+        showAppView(authEnabled);
+        await loadConfig();
+        await fetchJobs();
+        connectSSE();
+        appBooted = true;
+        if (!timersStarted) {
+          timersStarted = true;
+          setInterval(() => {
+            document.querySelectorAll('.live-elapsed').forEach((node) => {
+              const started = node.dataset.started;
+              if (started) node.textContent = formatLiveElapsed(started);
+            });
+          }, 1000);
+          setInterval(() => {
+            if (el.appContainer.style.display === 'none') return;
+            const hasActive = (state.counts.running || 0) + (state.counts.queued || 0) + (state.counts.staged || 0) > 0;
+            if (hasActive || !state.sseConnected) fetchJobs();
+          }, 2500);
+        }
+      }
+
+      // ---- Row Action Dispatcher ----
+      async function handleAction(action, btn) {
+        const id = Number(btn.dataset.id);
+        if (action === 'copy-path') {
+          await copyText(btn.dataset.path || '', '已复制输出路径');
+          return;
+        }
+        if (action === 'toggle-tail') {
+          if (state.expandedLogs.has(id)) state.expandedLogs.delete(id);
+          else state.expandedLogs.add(id);
+          renderAll();
+          return;
+        }
+        if (action === 'compare') {
+          await openCompareModal(id);
+          return;
+        }
+        if (action === 'retry' || action === 'overwrite-retry') {
+          btn.disabled = true;
+          try {
+            const body = action === 'overwrite-retry'
+              ? (isDirLocked()
+                  ? { overwrite: true, omit_images: el.omitImages.checked }
+                  : { overwrite: true, omit_images: el.omitImages.checked, save_pdf: el.savePdf.checked })
+              : {};
+            const res = await fetch(`/api/jobs/${id}/retry`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            if (res.status === 401) {
+              showLoginGate();
+              return;
+            }
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              throw new Error(data.detail || `HTTP ${res.status}`);
+            }
+            const pausedNote = state.queuePaused ? '（队列当前已暂停，点击「继续转换」开始）' : '';
+            toast(
+              (action === 'overwrite-retry' ? `任务 #${id} 已加入覆盖重转队列` : `任务 #${id} 已重新加入队列`) + pausedNote,
+              'success'
+            );
+            fetchJobs();
+          } catch (err) {
+            toast(`重试失败：${err.message}`, 'error');
+            btn.disabled = false;
+          }
+          return;
+        }
+        if (action === 'cancel') {
+          btn.disabled = true;
+          try {
+            const res = await fetch(`/api/jobs/${id}/cancel`, { method: 'POST' });
+            if (res.status === 401) {
+              showLoginGate();
+              return;
+            }
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              throw new Error(data.detail || `HTTP ${res.status}`);
+            }
+            toast(`已发送取消指令（任务 #${id}）`, 'info');
+            fetchJobs();
+          } catch (err) {
+            toast(`取消失败：${err.message}`, 'error');
+            btn.disabled = false;
+          }
+          return;
+        }
+        if (action === 'delete') {
+          const job = state.jobs.find((j) => j.id === id);
+          if (job) openDeleteModal(job);
+          return;
+        }
+        if (action === 'view-log') {
+          try {
+            const res = await fetch(`/api/jobs/${id}/log`);
+            if (res.status === 401) {
+              showLoginGate();
+              return;
+            }
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            state.logRawText = data.log || '(暂无日志)';
+            el.logModalTitle.textContent = `转换日志 · #${id} ${data.filename}`;
+            el.logModalPre.textContent = state.logRawText;
+            el.logBackdrop.classList.add('open');
+          } catch (err) {
+            toast(`读取日志失败：${err.message}`, 'error');
+          }
+        }
+      }
+
+      // ---- Event Listeners ----
+      el.dirChips.addEventListener('click', (e) => {
+        const chip = e.target.closest('.chip');
+        if (!chip) return;
+        el.outputDir.value = chip.dataset.dir || '';
+        renderDirChips();
+        persistSettings({ showToast: true });
+      });
+
+      el.browseDirBtn.addEventListener('click', openDirModal);
+      el.dirCloseBtn.addEventListener('click', closeDirModal);
+      el.dirCancelBtn.addEventListener('click', closeDirModal);
+      el.dirBackdrop.addEventListener('click', (e) => {
+        if (e.target === el.dirBackdrop) closeDirModal();
+      });
+      el.dirUpBtn.addEventListener('click', () => {
+        if (dirPicker.parent) loadDirBrowser(dirPicker.parent);
+      });
+      el.dirPickerRoots.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-root]');
+        if (btn) loadDirBrowser(btn.dataset.pickRoot);
+      });
+      el.dirListBox.addEventListener('click', (e) => {
+        const row = e.target.closest('[data-pick-dir]');
+        if (row) loadDirBrowser(row.dataset.pickDir);
+      });
+      el.dirMkdirBtn.addEventListener('click', async () => {
+        const name = el.dirNewNameInput.value.trim();
+        if (!name || !dirPicker.current) return;
+        el.dirMkdirBtn.disabled = true;
+        try {
+          const res = await fetch('/api/dirs/mkdir', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ parent: dirPicker.current, name }),
+          });
+          if (res.status === 401) {
+            closeDirModal();
+            showLoginGate();
+            return;
+          }
+          if (res.status === 403) {
+            closeDirModal();
+            state.isAdmin = false;
+            applyAdminModeUI();
+            openAdminLoginModal();
+            return;
+          }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          el.dirNewNameInput.value = '';
+          toast(`已创建文件夹：${data.name}`, 'success');
+          loadDirBrowser(data.path);
+        } catch (err) {
+          toast(`新建文件夹失败：${err.message}`, 'error');
+        } finally {
+          el.dirMkdirBtn.disabled = false;
+        }
+      });
+      el.dirNewNameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          el.dirMkdirBtn.click();
+        }
+      });
+      el.dirUseOnceBtn.addEventListener('click', () => {
+        if (dirPicker.current) {
+          el.outputDir.value = dirPicker.current;
+          renderDirChips();
+          closeDirModal();
+        }
+      });
+      el.dirSelectDefaultBtn.addEventListener('click', async () => {
+        if (!dirPicker.current) return;
+        el.outputDir.value = dirPicker.current;
+        await persistSettings({ showToast: true, createDir: true });
+        closeDirModal();
+      });
+
+      el.loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        el.loginErr.textContent = '';
+        el.loginSubmitBtn.disabled = true;
+        try {
+          const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: el.loginPasswordInput.value }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            el.loginErr.textContent = data.detail || `登录失败（HTTP ${res.status}）`;
+            return;
+          }
+          el.loginPasswordInput.value = '';
+          await bootApp(true);
+        } catch (err) {
+          el.loginErr.textContent = `网络错误：${err.message}`;
+        } finally {
+          el.loginSubmitBtn.disabled = false;
+        }
+      });
+
+      el.logoutBtn.addEventListener('click', async () => {
+        try { await fetch('/api/auth/logout', { method: 'POST' }); } catch {}
+        showLoginGate();
+      });
+
+      el.adminUnlockBtn.addEventListener('click', openAdminLoginModal);
+      el.outputDirUnlockBtn.addEventListener('click', openAdminLoginModal);
+      el.adminLoginCloseBtn.addEventListener('click', closeAdminLoginModal);
+      el.adminLoginCancelBtn.addEventListener('click', closeAdminLoginModal);
+      el.adminLoginBackdrop.addEventListener('click', (e) => {
+        if (e.target === el.adminLoginBackdrop) closeAdminLoginModal();
+      });
+      el.adminLoginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        el.adminLoginErr.textContent = '';
+        el.adminLoginSubmitBtn.disabled = true;
+        try {
+          const res = await fetch('/api/auth/admin/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: el.adminPasswordInput.value }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            el.adminLoginErr.textContent = data.detail || `解锁失败（HTTP ${res.status}）`;
+            return;
+          }
+          closeAdminLoginModal();
+          state.isAdmin = true;
+          applyAdminModeUI();
+          await loadConfig();
+          await fetchJobs();
+          toast('已进入管理员模式，可浏览和修改服务端输出目录', 'success');
+        } catch (err) {
+          el.adminLoginErr.textContent = `网络错误：${err.message}`;
+        } finally {
+          el.adminLoginSubmitBtn.disabled = false;
+        }
+      });
+
+      el.adminLockBtn.addEventListener('click', async () => {
+        el.adminLockBtn.disabled = true;
+        try {
+          await fetch('/api/auth/admin/logout', { method: 'POST' });
+          state.isAdmin = false;
+          closeDirModal();
+          closeCacheModal();
+          applyAdminModeUI();
+          await loadConfig();
+          await fetchJobs();
+          toast('已锁定输出目录，已切回普通用户视图', 'info');
+        } catch (err) {
+          toast(`锁定失败：${err.message}`, 'error');
+        } finally {
+          el.adminLockBtn.disabled = false;
+        }
+      });
+
+      el.saveDefaultDirBtn.addEventListener('click', () => {
+        persistSettings({ showToast: true, createDir: true });
+      });
+
+      el.outputDir.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          persistSettings({ showToast: true, createDir: true });
+        }
+      });
+
+      el.outputDir.addEventListener('change', () => persistSettings());
+      el.tier.addEventListener('change', () => persistSettings());
+      el.ocr.addEventListener('change', () => persistSettings());
+      el.overwrite.addEventListener('change', () => persistSettings());
+      el.savePdf.addEventListener('change', () => persistSettings());
+      el.omitImages.addEventListener('change', () => persistSettings());
+      el.autoStart.addEventListener('change', () => persistSettings());
+      el.autoCleanCache.addEventListener('change', () => persistSettings());
+
+      // Upload queue row actions (skip / retry / remove)
+      el.uploadQueueList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-upload-action]');
+        if (!btn) return;
+        const action = btn.dataset.uploadAction;
+        const uid = Number(btn.dataset.uid);
+        const idx = state.uploadQueue.findIndex((x) => x.uid === uid);
+        if (idx === -1) return;
+        const item = state.uploadQueue[idx];
+
+        if (action === 'skip' && item.status === 'uploading') {
+          item.skippedByUser = true;
+          if (state.currentUploadXhr && state.currentUploadUid === uid) {
+            try { state.currentUploadXhr.abort(); } catch {}
+          }
+          return;
+        }
+        if (action === 'retry' && item.status === 'failed') {
+          item.status = 'pending';
+          item.error = '';
+          item.pct = 0;
+          renderUploadQueue();
+          pumpUploadQueue();
+          return;
+        }
+        if (action === 'remove' && item.status !== 'uploading') {
+          state.uploadQueue.splice(idx, 1);
+          renderUploadQueue();
+        }
+      });
+
+      el.retryFailedUploadsBtn.addEventListener('click', () => {
+        let count = 0;
+        for (const item of state.uploadQueue) {
+          if (item.status === 'failed') {
+            item.status = 'pending';
+            item.error = '';
+            item.pct = 0;
+            count++;
+          }
+        }
+        if (count > 0) {
+          renderUploadQueue();
+          pumpUploadQueue();
+        }
+      });
+
+      el.clearFailedUploadsBtn.addEventListener('click', () => {
+        state.uploadQueue = state.uploadQueue.filter((x) => x.status !== 'failed');
+        renderUploadQueue();
+      });
+
+      // Queue Start / Pause buttons
+      el.startQueueBtn.addEventListener('click', async () => {
+        el.startQueueBtn.disabled = true;
+        try {
+          const activeBatchIds = [];
+          for (const item of state.uploadQueue) {
+            if (item.batch) {
+              item.batch.started = true;
+              if (item.batch.id && !activeBatchIds.includes(item.batch.id)) {
+                activeBatchIds.push(item.batch.id);
+              }
+            }
+          }
+          const res = await fetch('/api/queue/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ batch_ids: activeBatchIds }),
+          });
+          if (res.status === 401) {
+            showLoginGate();
+            return;
+          }
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          toast('已开始队列转换', 'success');
+          fetchJobs();
+        } catch (err) {
+          toast(`启动队列失败：${err.message}`, 'error');
+        } finally {
+          el.startQueueBtn.disabled = false;
+        }
+      });
+
+      el.pauseQueueBtn.addEventListener('click', async () => {
+        el.pauseQueueBtn.disabled = true;
+        try {
+          const res = await fetch('/api/queue/pause', { method: 'POST' });
+          if (res.status === 401) {
+            showLoginGate();
+            return;
+          }
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          toast('已暂停队列（当前正在转换的文件会继续完成）', 'info');
+          fetchJobs();
+        } catch (err) {
+          toast(`暂停队列失败：${err.message}`, 'error');
+        } finally {
+          el.pauseQueueBtn.disabled = false;
+        }
+      });
+
+      el.dropzone.addEventListener('click', () => el.fileInput.click());
+      el.dropzone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          el.fileInput.click();
+        }
+      });
+      el.fileInput.addEventListener('change', (e) => uploadFiles(e.target.files));
+
+      ['dragenter', 'dragover'].forEach((evt) => {
+        el.dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          el.dropzone.classList.add('dragover');
+        });
+      });
+      ['dragleave', 'drop'].forEach((evt) => {
+        el.dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          el.dropzone.classList.remove('dragover');
+        });
+      });
+      el.dropzone.addEventListener('drop', (e) => {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+          uploadFiles(e.dataTransfer.files);
+        }
+      });
+      window.addEventListener('dragover', (e) => e.preventDefault());
+      window.addEventListener('drop', (e) => e.preventDefault());
+
+      el.filterTabs.addEventListener('click', (e) => {
+        const tab = e.target.closest('.filter-tab');
+        if (!tab) return;
+        state.filter = tab.dataset.filter || 'all';
+        el.filterTabs.querySelectorAll('.filter-tab').forEach((t) => t.classList.toggle('active', t === tab));
+        renderAll();
+      });
+
+      el.searchInput.addEventListener('input', (e) => {
+        state.search = e.target.value || '';
+        renderAll();
+      });
+
+      el.refreshBtn.addEventListener('click', fetchJobs);
+      el.cleanCacheBtn.addEventListener('click', openCacheModal);
+
+      el.retryAllFailedBtn.addEventListener('click', async () => {
+        el.retryAllFailedBtn.disabled = true;
+        try {
+          const res = await fetch('/api/jobs/retry-failed', { method: 'POST' });
+          if (res.status === 401) {
+            showLoginGate();
+            return;
+          }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          toast(`已将 ${data.retried_count || 0} 个失败任务重新加入队列`, 'success');
+          fetchJobs();
+        } catch (err) {
+          toast(`批量重试失败：${err.message}`, 'error');
+        } finally {
+          el.retryAllFailedBtn.disabled = false;
+        }
+      });
+
+      [el.activeQueueList, el.historyList].forEach((container) => {
+        container.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-action]');
+          if (!btn) return;
+          handleAction(btn.dataset.action, btn);
+        });
+      });
+
+      // Compare viewer events
+      el.pdfScroll.addEventListener('click', (e) => {
+        const box = e.target.closest('.pdf-bbox');
+        if (!box) return;
+        selectBlock(box.dataset.blockId, 'pdf');
+      });
+      el.pdfScroll.addEventListener('mouseover', (e) => {
+        const box = e.target.closest('.pdf-bbox');
+        applyHoverSync(box ? box.dataset.blockId : null);
+      });
+      el.pdfScroll.addEventListener('mouseleave', () => applyHoverSync(null));
+
+      el.mdScroll.addEventListener('click', (e) => {
+        const copyBtn = e.target.closest('[data-copy-block]');
+        if (copyBtn) {
+          e.stopPropagation();
+          const blk = cmp.blocksById.get(copyBtn.dataset.copyBlock);
+          if (blk) copyText(blockCopyText(blk), '已复制本段内容');
+          return;
+        }
+        const blkEl = e.target.closest('.md-block');
+        if (!blkEl) return;
+        selectBlock(blkEl.dataset.blockId, 'md');
+      });
+      el.mdScroll.addEventListener('mouseover', (e) => {
+        const blkEl = e.target.closest('.md-block');
+        applyHoverSync(blkEl ? blkEl.dataset.blockId : null);
+      });
+      el.mdScroll.addEventListener('mouseleave', () => applyHoverSync(null));
+
+      el.pdfPrevBtn.addEventListener('click', () => scrollToPdfPage(cmp.currentPage - 1));
+      el.pdfNextBtn.addEventListener('click', () => scrollToPdfPage(cmp.currentPage + 1));
+      el.pdfPageInput.addEventListener('change', () => scrollToPdfPage(Number(el.pdfPageInput.value) || 1));
+      el.pdfZoomOutBtn.addEventListener('click', () => { cmp.fitWidth = false; applyPdfScale(cmp.scale - 0.15); });
+      el.pdfZoomInBtn.addEventListener('click', () => { cmp.fitWidth = false; applyPdfScale(cmp.scale + 0.15); });
+      el.pdfFitBtn.addEventListener('click', () => {
+        const pv1 = cmp.pageViews.get(1);
+        if (pv1) {
+          cmp.fitWidth = true;
+          applyPdfScale(computeFitScale(pv1.baseW));
+        }
+      });
+
+      el.toggleBoxesCheckbox.addEventListener('change', () => {
+        el.pdfScroll.classList.toggle('hide-boxes', !el.toggleBoxesCheckbox.checked);
+      });
+      el.toggleHideHFCheckbox.addEventListener('change', () => {
+        const hide = el.toggleHideHFCheckbox.checked;
+        el.pdfScroll.classList.toggle('hide-hf', hide);
+        el.mdScroll.classList.toggle('hide-hf', hide);
+      });
+
+      el.modeBlocksBtn.addEventListener('click', () => {
+        if (!cmp.data || !cmp.data.has_blocks) {
+          toast('该记录无红框分段数据，仅支持查看 Markdown 原文', 'info');
+          return;
+        }
+        cmp.rightMode = 'blocks';
+        renderRightPane();
+      });
+      el.modeRawBtn.addEventListener('click', () => {
+        cmp.rightMode = 'raw';
+        renderRightPane();
+      });
+      el.compareCopyMdBtn.addEventListener('click', async () => {
+        if (!cmp.data) return;
+        if (cmp.data.md_exists === false) {
+          toast('输出目录中的 .md 文件已不存在', 'error');
+          return;
+        }
+        if (cmp.data.markdown_truncated) {
+          el.compareCopyMdBtn.disabled = true;
+          try {
+            const res = await fetch(`/api/jobs/${cmp.jobId}/download`, { cache: 'no-store' });
+            if (res.status === 401) {
+              closeCompareModal();
+              showLoginGate();
+              return;
+            }
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const fullText = await res.text();
+            const byteLen = new Blob([fullText]).size;
+            await copyText(fullText, `已复制完整 Markdown（${formatBytes(byteLen)}）`);
+          } catch (err) {
+            toast(`获取完整 Markdown 失败：${err.message}`, 'error');
+          } finally {
+            el.compareCopyMdBtn.disabled = false;
+          }
+          return;
+        }
+        await copyText(cmp.data.markdown || '', '已复制 Markdown');
+      });
+      el.compareCloseBtn.addEventListener('click', closeCompareModal);
+      el.compareBackdrop.addEventListener('click', (e) => {
+        if (e.target === el.compareBackdrop) closeCompareModal();
+      });
+
+      // Log modal events
+      el.logCloseBtn.addEventListener('click', () => el.logBackdrop.classList.remove('open'));
+      el.logBackdrop.addEventListener('click', (e) => {
+        if (e.target === el.logBackdrop) el.logBackdrop.classList.remove('open');
+      });
+      el.logCopyBtn.addEventListener('click', () => copyText(state.logRawText, '已复制全部日志'));
+
+      // Delete modal events
+      el.deleteCancelTopBtn.addEventListener('click', closeDeleteModal);
+      el.deleteCancelBtn.addEventListener('click', closeDeleteModal);
+      el.deleteBackdrop.addEventListener('click', (e) => {
+        if (e.target === el.deleteBackdrop) closeDeleteModal();
+      });
+      el.deleteConfirmBtn.addEventListener('click', confirmDeleteJob);
+
+      // Cache modal events
+      el.cacheCloseBtn.addEventListener('click', closeCacheModal);
+      el.cacheBackdrop.addEventListener('click', (e) => {
+        if (e.target === el.cacheBackdrop) closeCacheModal();
+      });
+      el.cleanCompletedUploadsBtn.addEventListener('click', () => runCleanCache('completed_uploads', el.cleanCompletedUploadsBtn));
+      el.cleanCompletedAllBtn.addEventListener('click', () => runCleanCache('completed_all', el.cleanCompletedAllBtn));
+
+      // Global keyboard shortcuts
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (cmp.open) closeCompareModal();
+          el.logBackdrop.classList.remove('open');
+          closeDeleteModal();
+          closeCacheModal();
+          closeDirModal();
+          closeAdminLoginModal();
+          return;
+        }
+        if (cmp.open && cmp.rightMode === 'blocks' && cmp.blockOrder.length && document.activeElement !== el.pdfPageInput) {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            const hideHF = el.toggleHideHFCheckbox.checked;
+            const visibleIds = hideHF
+              ? cmp.blockOrder.filter((id) => {
+                  const b = cmp.blocksById.get(id);
+                  return b && !MUTED_TYPES.has(b.type);
+                })
+              : cmp.blockOrder;
+            if (!visibleIds.length) return;
+            const curIdx = cmp.selectedBlockId ? visibleIds.indexOf(cmp.selectedBlockId) : -1;
+            const nextIdx = e.key === 'ArrowDown'
+              ? Math.min(visibleIds.length - 1, curIdx + 1)
+              : Math.max(0, curIdx <= 0 ? 0 : curIdx - 1);
+            selectBlock(visibleIds[nextIdx], 'both');
+          }
+        }
+      });
+
+      // ---- SSE + Fallback Polling + Live Timer ----
+      let evtSource = null;
+      let sseReconnectTimer = null;
+
+      function connectSSE() {
+        if (evtSource) { try { evtSource.close(); } catch {} }
+        evtSource = new EventSource('/api/events');
+        evtSource.onopen = () => {
+          state.sseConnected = true;
+          renderStatusHeader();
+        };
+        evtSource.onmessage = () => fetchJobs();
+        evtSource.onerror = () => {
+          state.sseConnected = false;
+          renderStatusHeader();
+          try { evtSource.close(); } catch {}
+          if (el.appContainer.style.display === 'none') return;
+          clearTimeout(sseReconnectTimer);
+          sseReconnectTimer = setTimeout(() => {
+            if (el.appContainer.style.display !== 'none') connectSSE();
+          }, 3000);
+        };
+      }
+
+      // Init: check auth status first so unauthenticated sessions never leak config/files
+      (async () => {
+        try {
+          const res = await fetch('/api/auth/status', { cache: 'no-store' });
+          const auth = res.ok
+            ? await res.json()
+            : { auth_enabled: false, authenticated: true, admin_lock_enabled: false, is_admin: true };
+          state.adminLockEnabled = Boolean(auth.admin_lock_enabled);
+          state.isAdmin = auth.is_admin !== false;
+          if (auth.auth_enabled && !auth.authenticated) {
+            showLoginGate();
+          } else {
+            await bootApp(Boolean(auth.auth_enabled));
+          }
+        } catch {
+          await bootApp(false);
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>
